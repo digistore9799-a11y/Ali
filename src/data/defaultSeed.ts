@@ -1,4 +1,4 @@
-import type { Category, Product, SiteTexts, StoreSettings } from '../types/store.ts';
+import type { Category, Coupon, Product, SiteTexts, StoreSettings } from '../types/store.ts';
 
 /**
  * Safe local defaults used when the store API/database is not configured.
@@ -47,6 +47,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
 ];
 
 export const DEFAULT_DEMO_PRODUCTS: Product[] = [];
+
+// No invented or sample discount codes are enabled by default.
+export const DEFAULT_COUPONS: Coupon[] = [];
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'آتلیه سُها',
