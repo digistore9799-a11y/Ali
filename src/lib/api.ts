@@ -304,7 +304,9 @@ export async function trackOrder(code: string, phone: string): Promise<Order> {
     if (error) throw new Error(error.message);
     const first = Array.isArray(data) ? data[0] : data;
     if (!first) throw new Error('سفارشی با این مشخصات یافت نشد.');
-    return mapSupabaseOrder(first as Record<string, unknown>, false);
+    // The public RPC intentionally omits stored contact and payment details.
+    // Keep only the phone the customer just supplied so local refresh remains functional.
+    return mapSupabaseOrder({ ...(first as Record<string, unknown>), customer_phone: phone }, false);
   }
 
   const params = new URLSearchParams({ code, phone });
