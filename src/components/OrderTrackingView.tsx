@@ -100,7 +100,7 @@ export default function OrderTrackingView({
     setErrorMsg(null);
     setLoading(true);
     try {
-      const normalizePhone = (value: string) => value.replace(/\\D/g, '');
+      const normalizePhone = (value: string) => value.replace(/\D/g, '');
       if (recentOrders.length || normalizePhone(phone)) {
         const orders = recentOrders.filter(
           (order) => normalizePhone(order.customerPhone) === normalizePhone(phone),
@@ -322,7 +322,7 @@ export default function OrderTrackingView({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            سوابق سفارش‌های من
+            سوابق سفارش‌های همین دستگاه
           </button>
         </div>
       </div>
@@ -387,7 +387,7 @@ export default function OrderTrackingView({
             className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] text-[#111113] text-sm font-semibold whitespace-nowrap cursor-pointer"
           >
             <History className="w-4 h-4" />
-            {loading ? 'در حال دریافت...' : 'نمایش سوابق سفارش'}
+            {loading ? 'در حال دریافت...' : 'نمایش سفارش‌های ذخیره‌شده'}
           </button>
         </form>
       )}
