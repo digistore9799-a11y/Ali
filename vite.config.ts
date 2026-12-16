@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages project URL: https://<owner>.github.io/Ali/
+    base: '/Ali/',
     plugins: [
       react(),
       tailwindcss(),
