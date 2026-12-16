@@ -400,9 +400,17 @@ export async function loginAdmin(email: string, password: string): Promise<strin
       .select('role')
       .eq('id', data.user.id)
       .maybeSingle();
-    if (profErr || profile?.role !== 'admin') {
+    if (profErr) {
       await supabase.auth.signOut();
-      throw new Error('این حساب کاربری دارای نقش مدیر (admin) نیست.');
+      throw new Error(`ورود انجام شد، اما بررسی نقش مدیر از دیتابیس ناموفق بود: ${profErr.message}`);
+    }
+    if (!profile) {
+      await supabase.auth.signOut();
+      throw new Error('ورود انجام شد، اما پروفایل این حساب در جدول profiles پیدا نشد.');
+    }
+    if (profile.role !== 'admin') {
+      await supabase.auth.signOut();
+      throw new Error(`ورود انجام شد، اما نقش ثبت‌شده این حساب «${String(profile.role)}» است، نه admin.`);
     }
     memoryAdminEmail = data.user.email || email;
     return memoryAdminEmail;
