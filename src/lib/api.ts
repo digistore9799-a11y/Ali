@@ -177,12 +177,25 @@ async function mapSupabaseAdminOrder(row: Record<string, unknown>): Promise<Orde
 // --- Customer Checkout & Order Tracking ---
 
 export async function uploadReceiptImage(file: File): Promise<string> {
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const contentType = file.type || 'image/jpeg';
+  if (!allowedTypes.has(contentType)) {
+    throw new Error('فرمت فیش پرداخت باید JPG، PNG یا WebP باشد.');
+  }
+  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    throw new Error('حجم تصویر فیش باید کمتر از ۵ مگابایت باشد.');
+  }
+
   if (supabase) {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const filePath = `receipts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const extByType: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    };
+    const filePath = `receipts/${crypto.randomUUID()}.${extByType[contentType]}`;
     const { error } = await supabase.storage.from('payment-receipts').upload(filePath, file, {
       upsert: false,
-      contentType: file.type || 'image/jpeg',
+      contentType,
     });
     if (error) throw new Error(error.message);
     return filePath;
@@ -737,11 +750,26 @@ export async function uploadAssetFile(
 ): Promise<string> {
   if (supabase) {
     const bucket = kind === 'model' ? 'product-models' : 'product-images';
-    const ext = file.name.split('.').pop()?.toLowerCase() || (kind === 'model' ? 'glb' : 'jpg');
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const contentType = file.type || (kind === 'model' ? 'model/gltf-binary' : 'image/jpeg');
+    const allowedTypes =
+      kind === 'model'
+        ? new Set(['model/gltf-binary', 'model/gltf+json', 'application/octet-stream'])
+        : new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
+    const maxBytes = kind === 'model' ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (!allowedTypes.has(contentType)) {
+      throw new Error(kind === 'model' ? 'فرمت مدل سه‌بعدی معتبر نیست.' : 'فرمت تصویر محصول معتبر نیست.');
+    }
+    if (file.size <= 0 || file.size > maxBytes) {
+      throw new Error(kind === 'model' ? 'حجم مدل باید کمتر از ۵۰ مگابایت باشد.' : 'حجم تصویر باید کمتر از ۱۰ مگابایت باشد.');
+    }
+    const extByType: Record<string, string> =
+      kind === 'model'
+        ? { 'model/gltf-binary': 'glb', 'model/gltf+json': 'gltf', 'application/octet-stream': 'glb' }
+        : { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+    const path = `${crypto.randomUUID()}.${extByType[contentType]}`;
     const { error } = await supabase.storage.from(bucket).upload(path, file, {
       upsert: false,
-      contentType: file.type || (kind === 'model' ? 'model/gltf-binary' : 'image/jpeg'),
+      contentType,
     });
     if (error) throw new Error(error.message);
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
