@@ -177,27 +177,36 @@ CREATE POLICY "public can read store settings"
 ON public.store_settings FOR SELECT TO anon, authenticated USING (TRUE);
 
 DROP POLICY IF EXISTS "admins manage store settings" ON public.store_settings;
-CREATE POLICY "admins manage store settings"
-ON public.store_settings FOR ALL TO authenticated
-USING (private.is_admin()) WITH CHECK (private.is_admin());
+DROP POLICY IF EXISTS "admins insert store_settings" ON public.store_settings;
+DROP POLICY IF EXISTS "admins update store_settings" ON public.store_settings;
+DROP POLICY IF EXISTS "admins delete store_settings" ON public.store_settings;
+CREATE POLICY "admins insert store_settings" ON public.store_settings FOR INSERT TO authenticated WITH CHECK (private.is_admin());
+CREATE POLICY "admins update store_settings" ON public.store_settings FOR UPDATE TO authenticated USING (private.is_admin()) WITH CHECK (private.is_admin());
+CREATE POLICY "admins delete store_settings" ON public.store_settings FOR DELETE TO authenticated USING (private.is_admin());
 
 DROP POLICY IF EXISTS "public can read categories" ON public.categories;
 CREATE POLICY "public can read categories"
 ON public.categories FOR SELECT TO anon, authenticated USING (TRUE);
 
 DROP POLICY IF EXISTS "admins manage categories" ON public.categories;
-CREATE POLICY "admins manage categories"
-ON public.categories FOR ALL TO authenticated
-USING (private.is_admin()) WITH CHECK (private.is_admin());
+DROP POLICY IF EXISTS "admins insert categories" ON public.categories;
+DROP POLICY IF EXISTS "admins update categories" ON public.categories;
+DROP POLICY IF EXISTS "admins delete categories" ON public.categories;
+CREATE POLICY "admins insert categories" ON public.categories FOR INSERT TO authenticated WITH CHECK (private.is_admin());
+CREATE POLICY "admins update categories" ON public.categories FOR UPDATE TO authenticated USING (private.is_admin()) WITH CHECK (private.is_admin());
+CREATE POLICY "admins delete categories" ON public.categories FOR DELETE TO authenticated USING (private.is_admin());
 
 DROP POLICY IF EXISTS "public can read products" ON public.products;
 CREATE POLICY "public can read products"
 ON public.products FOR SELECT TO anon, authenticated USING (TRUE);
 
 DROP POLICY IF EXISTS "admins manage products" ON public.products;
-CREATE POLICY "admins manage products"
-ON public.products FOR ALL TO authenticated
-USING (private.is_admin()) WITH CHECK (private.is_admin());
+DROP POLICY IF EXISTS "admins insert products" ON public.products;
+DROP POLICY IF EXISTS "admins update products" ON public.products;
+DROP POLICY IF EXISTS "admins delete products" ON public.products;
+CREATE POLICY "admins insert products" ON public.products FOR INSERT TO authenticated WITH CHECK (private.is_admin());
+CREATE POLICY "admins update products" ON public.products FOR UPDATE TO authenticated USING (private.is_admin()) WITH CHECK (private.is_admin());
+CREATE POLICY "admins delete products" ON public.products FOR DELETE TO authenticated USING (private.is_admin());
 
 DROP POLICY IF EXISTS "public can read active coupons" ON public.coupons;
 CREATE POLICY "public can read active coupons"
@@ -205,9 +214,12 @@ ON public.coupons FOR SELECT TO anon, authenticated
 USING (active = TRUE OR private.is_admin());
 
 DROP POLICY IF EXISTS "admins manage coupons" ON public.coupons;
-CREATE POLICY "admins manage coupons"
-ON public.coupons FOR ALL TO authenticated
-USING (private.is_admin()) WITH CHECK (private.is_admin());
+DROP POLICY IF EXISTS "admins insert coupons" ON public.coupons;
+DROP POLICY IF EXISTS "admins update coupons" ON public.coupons;
+DROP POLICY IF EXISTS "admins delete coupons" ON public.coupons;
+CREATE POLICY "admins insert coupons" ON public.coupons FOR INSERT TO authenticated WITH CHECK (private.is_admin());
+CREATE POLICY "admins update coupons" ON public.coupons FOR UPDATE TO authenticated USING (private.is_admin()) WITH CHECK (private.is_admin());
+CREATE POLICY "admins delete coupons" ON public.coupons FOR DELETE TO authenticated USING (private.is_admin());
 
 DROP POLICY IF EXISTS "admins can read orders" ON public.orders;
 CREATE POLICY "admins can read orders"
