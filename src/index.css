@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #111113;
+    --bg-surface: #18181b;
+    --bg-elevated: #202025;
+    --text-ivory: #f3efe6;
+    --text-stone: #b8b2a6;
+    --accent-champagne: #c9a96e;
+  }
+
+  html {
+    font-family: "Vazirmatn", system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    background-color: #111113;
+    color: #f3efe6;
+  }
+
+  body {
+    background-color: #111113;
+    color: #f3efe6;
+    overflow-x: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", "Vazirmatn", serif;
+}
+
+.font-numeric {
+  font-family: "JetBrains Mono", "Vazirmatn", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

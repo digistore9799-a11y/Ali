@@ -1,0 +1,6 @@
+{
+  "name": "آتلیه سُها | بوتیک سه‌بعدی پوشاک لوکس",
+  "description": "فروشگاه اینترنتی و سالن نمایش سه‌بعدی پوشاک لوکس آتلیه سُها با نمای ۳۶۰ درجه محصولات، پرداخت در محل و ارسال سراسری.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
