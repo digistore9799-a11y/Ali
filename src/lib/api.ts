@@ -137,7 +137,7 @@ function mapSupabaseProduct(row: Record<string, unknown>): Product {
   };
 }
 
-function mapSupabaseOrder(row: Record<string, unknown>): Order {
+function mapSupabaseOrder(row: Record<string, unknown>, includeReceipt = true): Order {
   return {
     id: String(row.id),
     orderCode: String(row.order_code),
@@ -149,7 +149,7 @@ function mapSupabaseOrder(row: Record<string, unknown>): Order {
     trackingPostalCode: row.tracking_postal_code ? String(row.tracking_postal_code) : '',
     paymentMethod: row.payment_method as PaymentMethod,
     paymentNote: String(row.payment_note || ''),
-    receiptImageUrl: row.receipt_image_url ? String(row.receipt_image_url) : undefined,
+    receiptImageUrl: includeReceipt && row.receipt_image_url ? String(row.receipt_image_url) : undefined,
     discountCode: row.discount_code ? String(row.discount_code) : undefined,
     discountAmountToman: row.discount_amount_toman ? Number(row.discount_amount_toman) : 0,
     status: row.status as OrderStatus,
@@ -160,19 +160,32 @@ function mapSupabaseOrder(row: Record<string, unknown>): Order {
   };
 }
 
+
+async function mapSupabaseAdminOrder(row: Record<string, unknown>): Promise<Order> {
+  const order = mapSupabaseOrder(row, false);
+  const receiptPath = row.receipt_image_url ? String(row.receipt_image_url) : '';
+  if (supabase && receiptPath) {
+    const { data, error } = await supabase.storage
+      .from('payment-receipts')
+      .createSignedUrl(receiptPath, 60 * 60);
+    if (error) throw new Error(error.message);
+    order.receiptImageUrl = data.signedUrl;
+  }
+  return order;
+}
+
 // --- Customer Checkout & Order Tracking ---
 
 export async function uploadReceiptImage(file: File): Promise<string> {
   if (supabase) {
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const filePath = `receipts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await supabase.storage.from('product-images').upload(filePath, file, {
+    const { error } = await supabase.storage.from('payment-receipts').upload(filePath, file, {
       upsert: false,
       contentType: file.type || 'image/jpeg',
     });
     if (error) throw new Error(error.message);
-    const { data } = supabase.storage.from('product-images').getPublicUrl(filePath);
-    return data.publicUrl;
+    return filePath;
   }
 
   const form = new FormData();
@@ -256,7 +269,7 @@ export async function submitOrder(payload: {
       p_discount_code: payload.discountCode || null,
     });
     if (error) throw new Error(error.message);
-    return mapSupabaseOrder(data as Record<string, unknown>);
+    return mapSupabaseOrder(data as Record<string, unknown>, false);
   }
 
   const res = await fetch('/api/orders', {
@@ -278,7 +291,7 @@ export async function trackOrder(code: string, phone: string): Promise<Order> {
     if (error) throw new Error(error.message);
     const first = Array.isArray(data) ? data[0] : data;
     if (!first) throw new Error('سفارشی با این مشخصات یافت نشد.');
-    return mapSupabaseOrder(first as Record<string, unknown>);
+    return mapSupabaseOrder(first as Record<string, unknown>, false);
   }
 
   const params = new URLSearchParams({ code, phone });
@@ -290,11 +303,9 @@ export async function trackOrder(code: string, phone: string): Promise<Order> {
 
 export async function fetchOrderHistoryByPhone(phone: string): Promise<Order[]> {
   if (supabase) {
-    const { data, error } = await supabase.rpc('get_orders_by_phone', {
-      p_phone: phone,
-    });
-    if (error) throw new Error(error.message);
-    return ((data as Record<string, unknown>[]) || []).map(mapSupabaseOrder);
+    throw new Error(
+      'برای حفظ حریم خصوصی، سوابق آنلاین فقط پس از راه‌اندازی ورود مشتری قابل نمایش است. سفارش‌های همین دستگاه در بخش سوابق محلی قابل مشاهده‌اند.',
+    );
   }
   const params = new URLSearchParams({ phone });
   const res = await fetch(`/api/orders/history?${params.toString()}`);
@@ -400,7 +411,8 @@ export async function updateStoreSettings(settings: StoreSettings): Promise<Stor
   if (supabase) {
     const { error } = await supabase
       .from('store_settings')
-      .update({
+      .upsert({
+        id: 1,
         store_name: settings.storeName,
         store_tagline: settings.storeTagline,
         logo_url: settings.logoUrl,
@@ -419,8 +431,7 @@ export async function updateStoreSettings(settings: StoreSettings): Promise<Stor
         payment_methods: settings.paymentMethods,
         site_texts: settings.siteTexts || DEFAULT_SITE_TEXTS,
         updated_at: new Date().toISOString(),
-      })
-      .eq('id', 1);
+      });
     if (error) throw new Error(error.message);
     return settings;
   }
@@ -443,6 +454,7 @@ export async function saveProduct(
       slug: product.slug || `product-${Date.now().toString(36)}`,
       name_fa: product.nameFa,
       description_fa: product.descriptionFa || '',
+      archetype: product.archetype || null,
       category_slug: product.categorySlug || 'other',
       price_toman: product.priceToman || 0,
       discount_price_toman: product.discountPriceToman ?? null,
@@ -578,7 +590,7 @@ export async function fetchAdminOrders(): Promise<Order[]> {
       .select('*')
       .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
-    return (data || []).map(mapSupabaseOrder);
+    return await Promise.all((data || []).map(mapSupabaseAdminOrder));
   }
   const res = await fetch('/api/admin/orders', { headers: authHeaders() });
   const json = await res.json();
@@ -601,7 +613,7 @@ export async function updateOrderStatus(
       .select()
       .single();
     if (error) throw new Error(error.message);
-    return mapSupabaseOrder(data as Record<string, unknown>);
+    return await mapSupabaseAdminOrder(data as Record<string, unknown>);
   }
   const res = await fetch(`/api/admin/orders/${orderId}`, {
     method: 'PATCH',
