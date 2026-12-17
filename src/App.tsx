@@ -225,6 +225,21 @@ export default function App() {
   const siteTexts = { ...DEFAULT_SITE_TEXTS, ...(storeSettings.siteTexts || {}) };
   const heroImageUrl = resolveAssetUrl(activeBanner?.imageUrl || DEFAULT_HERO_IMAGE);
 
+  // Avoid briefly rendering seed/demo content before the live store settings arrive.
+  if (loading) {
+    return (
+      <div
+        dir="rtl"
+        className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[#111113] text-[#F3EFE6]"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <div className="h-10 w-10 rounded-full border-2 border-[#C9A96E]/25 border-t-[#C9A96E] animate-spin" />
+        <p className="text-sm text-[#C8C2B6]">در حال آماده‌سازی فروشگاه بلک جین...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#111113] text-[#F3EFE6]">
       <Header
