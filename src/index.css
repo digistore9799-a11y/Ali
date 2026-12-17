@@ -22,6 +22,16 @@
     background-color: #111113;
     color: #f3efe6;
     overflow-x: hidden;
+    letter-spacing: 0.005em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #c9a96e;
+    outline-offset: 2px;
   }
 }
 
@@ -40,6 +50,16 @@
 
 .text-balance {
   text-wrap: balance;
+}
+
+.atelier-glow {
+  background-image:
+    radial-gradient(60% 55% at 80% 18%, rgba(201, 169, 110, 0.09), transparent 70%),
+    radial-gradient(45% 45% at 15% 85%, rgba(201, 169, 110, 0.05), transparent 70%);
+}
+
+.ease-atelier {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

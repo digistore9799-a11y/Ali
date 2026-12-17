@@ -10,9 +10,12 @@ import {
   Package,
   Plus,
   RefreshCw,
+  Ruler,
   Save,
+  Scissors,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Tag,
   Trash2,
@@ -25,16 +28,28 @@ import {
 import type {
   Category,
   Coupon,
+  CraftPillarConfig,
   CustomerSummary,
+  EnamadConfig,
+  FitProfileConfig,
   Order,
   OrderStatus,
+  PantsSizeRow,
   Product,
   ProductColor,
   ProductSpec,
+  SilhouetteCardConfig,
   SiteTexts,
   StoreSettings,
 } from '../types/store.ts';
-import { DEFAULT_SITE_TEXTS } from '../data/defaultSeed.ts';
+import {
+  DEFAULT_CRAFT_PILLARS,
+  DEFAULT_ENAMAD_CONFIG,
+  DEFAULT_FIT_PROFILES,
+  DEFAULT_PANTS_SIZE_ROWS,
+  DEFAULT_SILHOUETTE_CARDS,
+  DEFAULT_SITE_TEXTS,
+} from '../data/defaultSeed.ts';
 import {
   ORDER_STATUS_LABELS,
   formatPersianDate,
@@ -126,29 +141,117 @@ export default function AdminDashboard({
   const [newCatDesc, setNewCatDesc] = useState('');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
+  const buildSafeSiteTexts = (st?: SiteTexts): SiteTexts => ({
+    ...DEFAULT_SITE_TEXTS,
+    ...(st || {}),
+    silhouetteCards:
+      st?.silhouetteCards && st.silhouetteCards.length > 0
+        ? st.silhouetteCards.map((c) => ({ ...c }))
+        : DEFAULT_SILHOUETTE_CARDS.map((c) => ({ ...c })),
+    fitProfiles:
+      st?.fitProfiles && st.fitProfiles.length > 0
+        ? st.fitProfiles.map((f) => ({ ...f }))
+        : DEFAULT_FIT_PROFILES.map((f) => ({ ...f })),
+    craftPillars:
+      st?.craftPillars && st.craftPillars.length > 0
+        ? st.craftPillars.map((p) => ({ ...p }))
+        : DEFAULT_CRAFT_PILLARS.map((p) => ({ ...p })),
+    pantsSizeRows:
+      st?.pantsSizeRows && st.pantsSizeRows.length > 0
+        ? st.pantsSizeRows.map((r) => ({ ...r }))
+        : DEFAULT_PANTS_SIZE_ROWS.map((r) => ({ ...r })),
+    enamad: {
+      ...DEFAULT_ENAMAD_CONFIG,
+      ...(st?.enamad || {}),
+    },
+  });
+
+  const updateEnamad = (patch: Partial<EnamadConfig>) => {
+    setSettingsForm((prev) => {
+      const safe = buildSafeSiteTexts(prev.siteTexts);
+      return {
+        ...prev,
+        siteTexts: {
+          ...safe,
+          enamad: {
+            ...DEFAULT_ENAMAD_CONFIG,
+            ...(safe.enamad || {}),
+            ...patch,
+          },
+        },
+      };
+    });
+  };
+
+  const applyEnamadSnippet = (snippet: string) => {
+    const trimmed = snippet.trim();
+    if (!trimmed) return;
+    const hrefMatch = trimmed.match(/href\s*=\s*['"]([^'"]+)['"]/i);
+    const srcMatch = trimmed.match(/src\s*=\s*['"]([^'"]+)['"]/i);
+    const idMatch = trimmed.match(/[?&]id=([A-Za-z0-9_-]+)/i);
+    const codeMatch = trimmed.match(/[?&]Code=([A-Za-z0-9_-]+)/i);
+
+    const enamadId = idMatch?.[1] || '';
+    const enamadCode = codeMatch?.[1] || '';
+    const verifyUrl =
+      hrefMatch?.[1] ||
+      (enamadId && enamadCode ? `https://trustseal.enamad.ir/?id=${enamadId}&Code=${enamadCode}` : '');
+    const imageUrl =
+      srcMatch?.[1] ||
+      (enamadId && enamadCode
+        ? `https://trustseal.enamad.ir/logo.aspx?id=${enamadId}&Code=${enamadCode}`
+        : '');
+
+    if (!verifyUrl && !imageUrl && !enamadId) {
+      showToast('کد اینماد معتبر در متن یافت نشد؛ لینک یا شناسه و Code را وارد کنید.');
+      return;
+    }
+
+    updateEnamad({
+      enabled: true,
+      ...(enamadId ? { enamadId } : {}),
+      ...(enamadCode ? { enamadCode } : {}),
+      ...(verifyUrl ? { verifyUrl } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    });
+    showToast('مشخصات اینماد استخراج و در فرم ثبت شد؛ دکمه ذخیره را بزنید.');
+  };
+
   // Store Settings Form State
   const [settingsForm, setSettingsForm] = useState<StoreSettings>({
     ...storeSettings,
-    siteTexts: { ...DEFAULT_SITE_TEXTS, ...(storeSettings.siteTexts || {}) },
+    siteTexts: buildSafeSiteTexts(storeSettings.siteTexts),
   });
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
     setSettingsForm({
       ...storeSettings,
-      siteTexts: { ...DEFAULT_SITE_TEXTS, ...(storeSettings.siteTexts || {}) },
+      siteTexts: buildSafeSiteTexts(storeSettings.siteTexts),
     });
   }, [storeSettings]);
 
-  const updateSiteText = (key: keyof SiteTexts, value: string) => {
+  const updateSiteText = <K extends keyof SiteTexts>(key: K, value: SiteTexts[K]) => {
     setSettingsForm((prev) => ({
       ...prev,
       siteTexts: {
-        ...DEFAULT_SITE_TEXTS,
-        ...(prev.siteTexts || {}),
+        ...buildSafeSiteTexts(prev.siteTexts),
         [key]: value,
       },
     }));
+  };
+
+  const persistHomepageLayout = async (msg = 'تغییرات صفحه نخست و جدول سایز ذخیره شد.') => {
+    setSavingSettings(true);
+    try {
+      await updateStoreSettings(settingsForm);
+      await onRefreshStore();
+      showToast(msg);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات');
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const showToast = (msg: string) => {
@@ -271,13 +374,13 @@ export default function AdminDashboard({
     setEditingProduct({
       nameFa: '',
       descriptionFa: '',
-      categorySlug: categories[0]?.slug || 'tshirts',
+      categorySlug: categories[0]?.slug || 'jeans',
       priceToman: 2500000,
       discountPriceToman: null,
       fabricInfo: '',
       specifications: [],
-      colors: [{ nameFa: 'ذغالی', hex: '#232328' }],
-      sizes: ['S', 'M', 'L', 'XL'],
+      colors: [{ nameFa: 'مشکی زغالی', hex: '#161619' }],
+      sizes: ['30', '31', '32', '33', '34', '36'],
       stockQuantity: 10,
       images: [],
       modelGlbUrl: '',
@@ -286,7 +389,7 @@ export default function AdminDashboard({
       isDemo: false,
       isFeatured: true,
     });
-    setSizesInput('S, M, L, XL');
+    setSizesInput('30, 31, 32, 33, 34, 36');
   };
 
   const openEditProduct = (p: Product) => {
@@ -438,7 +541,7 @@ export default function AdminDashboard({
                 dir="ltr"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@soha-atelier.ir"
+                placeholder="admin@blackjean.ir"
                 className="w-full px-3.5 py-2.5 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-sm text-[#F3EFE6] text-left focus:outline-none focus:border-[#C9A96E]"
               />
             </div>
@@ -584,7 +687,7 @@ export default function AdminDashboard({
           { id: 'orders', label: `سفارش‌ها (${toPersianDigits(orders.length)})`, icon: ShoppingCart },
           { id: 'customers', label: `مشتریان (${toPersianDigits(customers.length)})`, icon: Users },
           { id: 'coupons', label: `کدهای تخفیف (${toPersianDigits(coupons.length)})`, icon: Tag },
-          { id: 'categories', label: 'دسته‌بندی و بنرها', icon: FolderKanban },
+          { id: 'categories', label: 'دسته‌بندی، فرم‌ها و صفحه اول', icon: FolderKanban },
           { id: 'settings', label: 'اطلاعات فروشگاه و سیاست‌ها', icon: Settings },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -678,7 +781,7 @@ export default function AdminDashboard({
                 <div>
                   <label className="block text-xs text-[#C8C2B6] mb-1">دسته‌بندی</label>
                   <select
-                    value={editingProduct.categorySlug || 'tshirts'}
+                    value={editingProduct.categorySlug || 'jeans'}
                     onChange={(e) =>
                       setEditingProduct({ ...editingProduct, categorySlug: e.target.value })
                     }
@@ -1376,7 +1479,7 @@ export default function AdminDashboard({
                 dir="ltr"
                 value={newCouponCode}
                 onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
-                placeholder="SOHA20"
+                placeholder="BJ20"
                 className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6] text-left font-numeric"
               />
             </div>
@@ -1484,311 +1587,997 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 5: CATEGORIES & HOMEPAGE BANNERS */}
+      {/* TAB 5: CATEGORIES, BANNERS & FULL HOMEPAGE LAYOUT */}
       {activeTab === 'categories' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
-            <h2 className="text-base font-bold text-[#F3EFE6]">مدیریت دسته‌بندی‌ها</h2>
-            <div className="space-y-2">
-              {categories.map((cat) =>
-                editingCategory?.slug === cat.slug ? (
-                  <form
-                    key={cat.slug}
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      try {
-                        await saveCategory(editingCategory, false);
-                        setEditingCategory(null);
-                        await onRefreshStore();
-                        showToast('دسته‌بندی ویرایش شد.');
-                      } catch (err) {
-                        showToast(err instanceof Error ? err.message : 'خطا در ویرایش دسته‌بندی');
-                      }
-                    }}
-                    className="p-3 rounded-lg bg-[#111113] border border-[#C9A96E]/45 space-y-2 text-xs"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        required
-                        value={editingCategory.nameFa}
-                        onChange={(e) =>
-                          setEditingCategory({ ...editingCategory, nameFa: e.target.value })
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
+              <h2 className="text-base font-bold text-[#F3EFE6]">مدیریت دسته‌بندی‌های شلوار</h2>
+              <div className="space-y-2">
+                {categories.map((cat) =>
+                  editingCategory?.slug === cat.slug ? (
+                    <form
+                      key={cat.slug}
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        try {
+                          await saveCategory(editingCategory, false);
+                          setEditingCategory(null);
+                          await onRefreshStore();
+                          showToast('دسته‌بندی ویرایش شد.');
+                        } catch (err) {
+                          showToast(err instanceof Error ? err.message : 'خطا در ویرایش دسته‌بندی');
                         }
-                        placeholder="نام دسته‌بندی"
-                        className="px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                      />
-                      <input
-                        value={editingCategory.descriptionFa}
-                        onChange={(e) =>
-                          setEditingCategory({ ...editingCategory, descriptionFa: e.target.value })
-                        }
-                        placeholder="توضیح کوتاه"
-                        className="px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="submit"
-                        className="px-3 py-1.5 rounded bg-[#C9A96E] text-[#111113] font-semibold cursor-pointer"
-                      >
-                        ذخیره
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingCategory(null)}
-                        className="px-3 py-1.5 rounded bg-[#23232A] text-[#C8C2B6] cursor-pointer"
-                      >
-                        انصراف
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <div
-                    key={cat.slug}
-                    className="p-3 rounded-lg bg-[#111113] border border-[#F3EFE6]/10 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div>
-                        <span className="font-semibold text-[#F3EFE6]">{cat.nameFa}</span>
-                        <span className="text-[#8E897E] mr-2 font-numeric">({cat.slug})</span>
-                      </div>
-                      {cat.descriptionFa && (
-                        <div className="text-[11px] text-[#B8B2A6] mt-0.5">{cat.descriptionFa}</div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setEditingCategory({ ...cat })}
-                        className="inline-flex items-center gap-1 text-[#C9A96E] hover:underline cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        ویرایش
-                      </button>
-                      <button
-                        onClick={async () => {
-                          try {
-                            await deleteCategory(cat.slug);
-                            await onRefreshStore();
-                            showToast('دسته‌بندی حذف شد.');
-                          } catch (err) {
-                            showToast(err instanceof Error ? err.message : 'خطا در حذف');
+                      }}
+                      className="p-3 rounded-lg bg-[#111113] border border-[#C9A96E]/45 space-y-2 text-xs"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          required
+                          value={editingCategory.nameFa}
+                          onChange={(e) =>
+                            setEditingCategory({ ...editingCategory, nameFa: e.target.value })
                           }
-                        }}
-                        className="text-red-400 hover:text-red-300 cursor-pointer"
-                      >
-                        حذف
-                      </button>
+                          placeholder="نام دسته‌بندی"
+                          className="px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                        />
+                        <input
+                          value={editingCategory.descriptionFa}
+                          onChange={(e) =>
+                            setEditingCategory({ ...editingCategory, descriptionFa: e.target.value })
+                          }
+                          placeholder="توضیح کوتاه"
+                          className="px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 rounded bg-[#C9A96E] text-[#111113] font-semibold cursor-pointer"
+                        >
+                          ذخیره
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCategory(null)}
+                          className="px-3 py-1.5 rounded bg-[#23232A] text-[#C8C2B6] cursor-pointer"
+                        >
+                          انصراف
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      key={cat.slug}
+                      className="p-3 rounded-lg bg-[#111113] border border-[#F3EFE6]/10 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <div>
+                          <span className="font-semibold text-[#F3EFE6]">{cat.nameFa}</span>
+                          <span className="text-[#8E897E] mr-2 font-numeric">({cat.slug})</span>
+                        </div>
+                        {cat.descriptionFa && (
+                          <div className="text-[11px] text-[#B8B2A6] mt-0.5">{cat.descriptionFa}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditingCategory({ ...cat })}
+                          className="inline-flex items-center gap-1 text-[#C9A96E] hover:underline cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          ویرایش
+                        </button>
+                        <button
+                          onClick={async () => {
+                            try {
+                              await deleteCategory(cat.slug);
+                              await onRefreshStore();
+                              showToast('دسته‌بندی حذف شد.');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'خطا در حذف');
+                            }
+                          }}
+                          className="text-red-400 hover:text-red-300 cursor-pointer"
+                        >
+                          حذف
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ),
-              )}
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await saveCategory(
-                    {
-                      slug: newCatSlug,
-                      nameFa: newCatName,
-                      descriptionFa: newCatDesc,
-                      sortOrder: categories.length + 1,
-                    },
-                    true,
-                  );
-                  setNewCatSlug('');
-                  setNewCatName('');
-                  setNewCatDesc('');
-                  await onRefreshStore();
-                  showToast('دسته‌بندی جدید اضافه شد.');
-                } catch (err) {
-                  showToast(err instanceof Error ? err.message : 'خطا در ثبت دسته');
-                }
-              }}
-              className="pt-3 border-t border-[#F3EFE6]/10 space-y-3"
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  required
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="نام فارسی (مثلاً: کت)"
-                  className="px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
-                />
-                <input
-                  required
-                  dir="ltr"
-                  value={newCatSlug}
-                  onChange={(e) => setNewCatSlug(e.target.value)}
-                  placeholder="slug (e.g. jackets)"
-                  className="px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6] text-left"
-                />
+                  ),
+                )}
               </div>
-              <input
-                value={newCatDesc}
-                onChange={(e) => setNewCatDesc(e.target.value)}
-                placeholder="توضیح کوتاه دسته‌بندی (اختیاری)"
-                className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#C9A96E] text-[#111113] text-xs font-semibold cursor-pointer"
-              >
-                افزودن دسته‌بندی
-              </button>
-            </form>
-          </div>
 
-          <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#F3EFE6]">بنر اصلی صفحه نخست</h2>
-              <Layers className="w-4 h-4 text-[#C9A96E]" />
-            </div>
-            {settingsForm.heroBanners.map((banner, idx) => (
-              <div key={banner.id} className="space-y-3 p-4 rounded-lg bg-[#111113] border border-[#F3EFE6]/10">
-                <input
-                  value={banner.title}
-                  onChange={(e) => {
-                    const updated = [...settingsForm.heroBanners];
-                    updated[idx] = { ...banner, title: e.target.value };
-                    setSettingsForm({ ...settingsForm, heroBanners: updated });
-                  }}
-                  placeholder="تیتر بنر"
-                  className="w-full px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
-                />
-                <textarea
-                  rows={2}
-                  value={banner.subtitle}
-                  onChange={(e) => {
-                    const updated = [...settingsForm.heroBanners];
-                    updated[idx] = { ...banner, subtitle: e.target.value };
-                    setSettingsForm({ ...settingsForm, heroBanners: updated });
-                  }}
-                  placeholder="توضیح زیرتیتر"
-                  className="w-full px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
-                />
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await saveCategory(
+                      {
+                        slug: newCatSlug,
+                        nameFa: newCatName,
+                        descriptionFa: newCatDesc,
+                        sortOrder: categories.length + 1,
+                      },
+                      true,
+                    );
+                    setNewCatSlug('');
+                    setNewCatName('');
+                    setNewCatDesc('');
+                    await onRefreshStore();
+                    showToast('دسته‌بندی جدید اضافه شد.');
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'خطا در ثبت دسته');
+                  }
+                }}
+                className="pt-3 border-t border-[#F3EFE6]/10 space-y-3"
+              >
                 <div className="grid grid-cols-2 gap-2">
                   <input
-                    value={banner.ctaText}
+                    required
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="نام فارسی (مثلاً: مام فیت)"
+                    className="px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
+                  />
+                  <input
+                    required
+                    dir="ltr"
+                    value={newCatSlug}
+                    onChange={(e) => setNewCatSlug(e.target.value)}
+                    placeholder="slug (e.g. mom-fit)"
+                    className="px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6] text-left"
+                  />
+                </div>
+                <input
+                  value={newCatDesc}
+                  onChange={(e) => setNewCatDesc(e.target.value)}
+                  placeholder="توضیح کوتاه دسته‌بندی (اختیاری)"
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#C9A96E] text-[#111113] text-xs font-semibold cursor-pointer"
+                >
+                  افزودن دسته‌بندی
+                </button>
+              </form>
+            </div>
+
+            <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#F3EFE6]">بنر اصلی و متن‌های صفحه نخست</h2>
+                <Layers className="w-4 h-4 text-[#C9A96E]" />
+              </div>
+              {settingsForm.heroBanners.map((banner, idx) => (
+                <div key={banner.id} className="space-y-3 p-4 rounded-lg bg-[#111113] border border-[#F3EFE6]/10">
+                  <input
+                    value={banner.title}
                     onChange={(e) => {
                       const updated = [...settingsForm.heroBanners];
-                      updated[idx] = { ...banner, ctaText: e.target.value };
+                      updated[idx] = { ...banner, title: e.target.value };
                       setSettingsForm({ ...settingsForm, heroBanners: updated });
                     }}
-                    placeholder="متن دکمه"
-                    className="px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
+                    placeholder="تیتر بنر"
+                    className="w-full px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
                   />
-                  <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#23232A] text-xs text-[#C9A96E] cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    تغییر تصویر بنر
+                  <textarea
+                    rows={2}
+                    value={banner.subtitle}
+                    onChange={(e) => {
+                      const updated = [...settingsForm.heroBanners];
+                      updated[idx] = { ...banner, subtitle: e.target.value };
+                      setSettingsForm({ ...settingsForm, heroBanners: updated });
+                    }}
+                    placeholder="توضیح زیرتیتر"
+                    className="w-full px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
                     <input
-                      type="file"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const url = await uploadAssetFile(f, 'image');
+                      value={banner.ctaText}
+                      onChange={(e) => {
                         const updated = [...settingsForm.heroBanners];
-                        updated[idx] = { ...banner, imageUrl: url };
+                        updated[idx] = { ...banner, ctaText: e.target.value };
                         setSettingsForm({ ...settingsForm, heroBanners: updated });
                       }}
-                      className="hidden"
+                      placeholder="متن دکمه"
+                      className="px-3 py-2 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6]"
                     />
-                  </label>
+                    <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#23232A] text-xs text-[#C9A96E] cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      تغییر تصویر بنر
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const url = await uploadAssetFile(f, 'image');
+                          const updated = [...settingsForm.heroBanners];
+                          updated[idx] = { ...banner, imageUrl: url };
+                          setSettingsForm({ ...settingsForm, heroBanners: updated });
+                          showToast('تصویر بنر بارگذاری شد؛ دکمه ذخیره را بزنید.');
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
-            ))}
-            <button
-              onClick={async () => {
-                await updateStoreSettings(settingsForm);
-                await onRefreshStore();
-                showToast('بنر و متن‌های صفحه نخست ذخیره شد.');
-              }}
-              className="px-5 py-2.5 rounded-lg bg-[#C9A96E] text-[#111113] text-xs font-semibold cursor-pointer"
-            >
-              ذخیره تغییرات بنر و متن‌ها
-            </button>
+              ))}
 
-            {/* Quick Editor for Lookbook & Catalog Section Texts */}
-            <div className="pt-4 border-t border-[#F3EFE6]/10 space-y-3">
-              <h3 className="text-sm font-bold text-[#C9A96E]">
-                متن‌های بخش لوک‌بوک و کاتالوگ صفحه اصلی
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                 <div>
                   <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    زیرتیتر بالای لوک‌بوک
+                    زیرنویس انگلیسی بالای بنر
                   </label>
                   <input
-                    value={settingsForm.siteTexts?.lookbookEyebrow || ''}
-                    onChange={(e) => updateSiteText('lookbookEyebrow', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    dir="ltr"
+                    value={settingsForm.siteTexts?.heroEditionEyebrow || ''}
+                    onChange={(e) => updateSiteText('heroEditionEyebrow', e.target.value)}
+                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    تیتر اصلی لوک‌بوک
+                    متن دکمه دوم بنر (آزمایشگاه فیت)
                   </label>
                   <input
-                    value={settingsForm.siteTexts?.lookbookTitle || ''}
-                    onChange={(e) => updateSiteText('lookbookTitle', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    متن دکمه مشاهده تمام کلکسیون
-                  </label>
-                  <input
-                    value={settingsForm.siteTexts?.lookbookCta || ''}
-                    onChange={(e) => updateSiteText('lookbookCta', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    برچسب قطعه شاخص لوک‌بوک
-                  </label>
-                  <input
-                    value={settingsForm.siteTexts?.lookbookHighlightLabel || ''}
-                    onChange={(e) => updateSiteText('lookbookHighlightLabel', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    دکمه روی کارت اصلی لوک‌بوک
-                  </label>
-                  <input
-                    value={settingsForm.siteTexts?.lookbookHighlightCta || ''}
-                    onChange={(e) => updateSiteText('lookbookHighlightCta', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    زیرتیتر بالای کاتالوگ
-                  </label>
-                  <input
-                    value={settingsForm.siteTexts?.catalogEyebrow || ''}
-                    onChange={(e) => updateSiteText('catalogEyebrow', e.target.value)}
+                    value={settingsForm.siteTexts?.heroSecondaryCta || ''}
+                    onChange={(e) => updateSiteText('heroSecondaryCta', e.target.value)}
                     className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    تیتر اصلی کاتالوگ محصولات
+                    توضیح پایین تصویر بنر اصلی
                   </label>
                   <input
-                    value={settingsForm.siteTexts?.catalogTitle || ''}
-                    onChange={(e) => updateSiteText('catalogTitle', e.target.value)}
+                    value={settingsForm.siteTexts?.heroEditionLine || ''}
+                    onChange={(e) => updateSiteText('heroEditionLine', e.target.value)}
                     className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
                   />
                 </div>
               </div>
+
+              {/* Quick Editor for Lookbook & Catalog Section Texts */}
+              <div className="pt-4 border-t border-[#F3EFE6]/10 space-y-3">
+                <h3 className="text-sm font-bold text-[#C9A96E]">
+                  متن‌های بخش لوک‌بوک و کاتالوگ صفحه اصلی
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      زیرتیتر بالای لوک‌بوک
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.lookbookEyebrow || ''}
+                      onChange={(e) => updateSiteText('lookbookEyebrow', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      تیتر اصلی لوک‌بوک
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.lookbookTitle || ''}
+                      onChange={(e) => updateSiteText('lookbookTitle', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      متن دکمه مشاهده تمام کلکسیون
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.lookbookCta || ''}
+                      onChange={(e) => updateSiteText('lookbookCta', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      برچسب قطعه شاخص لوک‌بوک
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.lookbookHighlightLabel || ''}
+                      onChange={(e) => updateSiteText('lookbookHighlightLabel', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      دکمه روی کارت اصلی لوک‌بوک
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.lookbookHighlightCta || ''}
+                      onChange={(e) => updateSiteText('lookbookHighlightCta', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      زیرتیتر بالای کاتالوگ
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.catalogEyebrow || ''}
+                      onChange={(e) => updateSiteText('catalogEyebrow', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                      تیتر اصلی کاتالوگ محصولات
+                    </label>
+                    <input
+                      value={settingsForm.siteTexts?.catalogTitle || ''}
+                      onChange={(e) => updateSiteText('catalogTitle', e.target.value)}
+                      className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingSettings}
+                onClick={() => void persistHomepageLayout('بنر و متن‌های صفحه نخست ذخیره شد.')}
+                className="px-5 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] text-[#111113] text-xs font-semibold cursor-pointer"
+              >
+                {savingSettings ? 'در حال ذخیره...' : 'ذخیره بنر و متن‌های صفحه نخست'}
+              </button>
             </div>
+          </div>
+
+          {/* SECTION A: SILHOUETTE CARDS EDITOR */}
+          <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3EFE6]/10 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-[#F3EFE6] flex items-center gap-2">
+                  <Scissors className="w-4 h-4 text-[#C9A96E]" />
+                  بخش «مرور بر اساس فرم و برش شلوار»
+                </h2>
+                <p className="text-xs text-[#B8B2A6] mt-1">
+                  کارت‌های برش شلوار (راسته، مام فیت، بگ، پارچه‌ای، کارگو یا موارد جدید) و تصاویر آن‌ها را کامل ویرایش کنید.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const list: SilhouetteCardConfig[] = [
+                    ...(settingsForm.siteTexts?.silhouetteCards || []),
+                    {
+                      id: `cut-${Date.now().toString(36)}`,
+                      title: 'مدل برش جدید',
+                      enSubtitle: 'NEW SILHOUETTE',
+                      specLine: 'توضیح کوتاه جنس و برش',
+                      image: '/src/assets/images/cut_black_slim_selvedge_1797467185395.jpg',
+                      targetSlug: categories[0]?.slug || 'jeans',
+                    },
+                  ];
+                  updateSiteText('silhouetteCards', list);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#23232A] hover:bg-[#2E2E36] text-xs text-[#C9A96E] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                افزودن کارت برش جدید
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">برچسب انگلیسی بخش</label>
+                <input
+                  dir="ltr"
+                  value={settingsForm.siteTexts?.silhouettesEyebrow || ''}
+                  onChange={(e) => updateSiteText('silhouettesEyebrow', e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">تیتر اصلی بخش</label>
+                <input
+                  value={settingsForm.siteTexts?.silhouettesTitle || ''}
+                  onChange={(e) => updateSiteText('silhouettesTitle', e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">توضیح کوتاه بالای کارت‌ها</label>
+                <input
+                  value={settingsForm.siteTexts?.silhouettesSubtitle || ''}
+                  onChange={(e) => updateSiteText('silhouettesSubtitle', e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {(settingsForm.siteTexts?.silhouetteCards || []).map((card, idx) => (
+                <div
+                  key={`${card.id}-${idx}`}
+                  className="rounded-xl bg-[#111113] border border-[#F3EFE6]/10 p-4 space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#C9A96E]">
+                      کارت {toPersianDigits(idx + 1)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = (settingsForm.siteTexts?.silhouetteCards || []).filter(
+                          (_, i) => i !== idx,
+                        );
+                        updateSiteText('silhouetteCards', updated);
+                      }}
+                      className="text-red-400 hover:text-red-300 text-[11px] cursor-pointer"
+                    >
+                      حذف کارت
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {card.image && (
+                      <img
+                        src={card.image}
+                        alt={card.title}
+                        referrerPolicy="no-referrer"
+                        className="w-14 h-16 rounded-lg object-cover border border-[#F3EFE6]/12 shrink-0"
+                      />
+                    )}
+                    <div className="flex-1 space-y-2">
+                      <input
+                        value={card.title}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                          updated[idx] = { ...card, title: e.target.value };
+                          updateSiteText('silhouetteCards', updated);
+                        }}
+                        placeholder="عنوان فارسی (مثلاً: جین مام فیت مردانه)"
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                      <input
+                        dir="ltr"
+                        value={card.enSubtitle}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                          updated[idx] = { ...card, enSubtitle: e.target.value };
+                          updateSiteText('silhouetteCards', updated);
+                        }}
+                        placeholder="MENS MOM FIT"
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                      />
+                    </div>
+                  </div>
+
+                  <input
+                    value={card.specLine}
+                    onChange={(e) => {
+                      const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                      updated[idx] = { ...card, specLine: e.target.value };
+                      updateSiteText('silhouetteCards', updated);
+                    }}
+                    placeholder="مشخصات کوتاه روی کارت"
+                    className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={card.targetSlug}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                        updated[idx] = { ...card, targetSlug: e.target.value };
+                        updateSiteText('silhouetteCards', updated);
+                      }}
+                      className="px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          لینک به: {c.nameFa}
+                        </option>
+                      ))}
+                      <option value="all">همه محصولات</option>
+                    </select>
+
+                    <label className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-[#23232A] hover:bg-[#2C2C35] text-[#C9A96E] cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      تغییر عکس
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const url = await uploadAssetFile(f, 'image');
+                          const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                          updated[idx] = { ...card, image: url };
+                          updateSiteText('silhouetteCards', updated);
+                          showToast('تصویر کارت بارگذاری شد؛ دکمه ذخیره را بزنید.');
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  <input
+                    dir="ltr"
+                    value={card.image}
+                    onChange={(e) => {
+                      const updated = [...(settingsForm.siteTexts?.silhouetteCards || [])];
+                      updated[idx] = { ...card, image: e.target.value };
+                      updateSiteText('silhouetteCards', updated);
+                    }}
+                    placeholder="آدرس تصویر کارت"
+                    className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[11px] text-[#B8B2A6] text-left"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* SECTION B: FIT LAB PROFILES EDITOR (INCLUDING MOM FIT) */}
+          <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3EFE6]/10 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-[#F3EFE6] flex items-center gap-2">
+                  <Ruler className="w-4 h-4 text-[#C9A96E]" />
+                  بخش «آزمایشگاه فیت و برش شلوار» (Fit Lab)
+                </h2>
+                <p className="text-xs text-[#B8B2A6] mt-1">
+                  تمام برش‌ها (شامل راسته، مام فیت مردانه، بگ، پارچه‌ای، کارگو)، اندازه‌های دقیق فاق/ران/دمپا و نقشه الگو را مدیریت کنید.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const list: FitProfileConfig[] = [
+                    ...(settingsForm.siteTexts?.fitProfiles || []),
+                    {
+                      id: `fit-${Date.now().toString(36)}`,
+                      label: 'فیت جدید',
+                      code: 'BJ-NEW FIT',
+                      rise: '۲۹ سانتی‌متر (فاق استاندارد)',
+                      thigh: '۳۱ سانتی‌متر (عرض ران سایز ۳۲)',
+                      hem: '۱۹ سانتی‌متر (دور دمپا ۳۸)',
+                      weight: '۱۳ اونس دنیم',
+                      feel: 'توضیح درباره ایستایی و حس تن‌خور این برش.',
+                      pairing: 'کتانی مینیمال یا بوت چرمی',
+                      targetSlug: categories[0]?.slug || 'jeans',
+                      legTopWidth: 30,
+                      legBottomWidth: 21,
+                    },
+                  ];
+                  updateSiteText('fitProfiles', list);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#23232A] hover:bg-[#2E2E36] text-xs text-[#C9A96E] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                افزودن برش جدید به Fit Lab
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">برچسب انگلیسی Fit Lab</label>
+                <input
+                  dir="ltr"
+                  value={settingsForm.siteTexts?.fitLabEyebrow || ''}
+                  onChange={(e) => updateSiteText('fitLabEyebrow', e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">تیتر اصلی بخش</label>
+                <input
+                  value={settingsForm.siteTexts?.fitLabTitle || ''}
+                  onChange={(e) => updateSiteText('fitLabTitle', e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {(settingsForm.siteTexts?.fitProfiles || []).map((fit, idx) => (
+                <div
+                  key={`${fit.id}-${idx}`}
+                  className="rounded-xl bg-[#111113] border border-[#F3EFE6]/10 p-4 space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F3EFE6]/8">
+                    <span className="font-bold text-[#C9A96E]">
+                      {fit.label || `فیت ${toPersianDigits(idx + 1)}`} ({fit.code})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = (settingsForm.siteTexts?.fitProfiles || []).filter(
+                          (_, i) => i !== idx,
+                        );
+                        updateSiteText('fitProfiles', updated);
+                      }}
+                      className="text-red-400 hover:text-red-300 text-[11px] cursor-pointer"
+                    >
+                      حذف این فیت
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">عنوان تب فیت</label>
+                      <input
+                        value={fit.label}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, label: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">کد الگو (انگلیسی)</label>
+                      <input
+                        dir="ltr"
+                        value={fit.code}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, code: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">وزن/جنس پارچه</label>
+                      <input
+                        value={fit.weight}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, weight: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">دسته‌بندی مقصد دکمه</label>
+                      <select
+                        value={fit.targetSlug}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, targetSlug: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      >
+                        {categories.map((c) => (
+                          <option key={c.slug} value={c.slug}>
+                            {c.nameFa}
+                          </option>
+                        ))}
+                        <option value="all">همه محصولات</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">ارتفاع فاق جلو</label>
+                      <input
+                        value={fit.rise}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, rise: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">عرض ران (سایز ۳۲)</label>
+                      <input
+                        value={fit.thigh}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, thigh: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">عرض دمپا</label>
+                      <input
+                        value={fit.hem}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, hem: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">ست پیشنهادی کفش</label>
+                      <input
+                        value={fit.pairing}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, pairing: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">توضیح تن‌خور و فرم</label>
+                      <input
+                        value={fit.feel}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, feel: e.target.value };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                        عرض بالای پاچه در نقشه ({fit.legTopWidth})
+                      </label>
+                      <input
+                        type="number"
+                        min={20}
+                        max={44}
+                        dir="ltr"
+                        value={fit.legTopWidth}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, legTopWidth: Number(e.target.value || 28) };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                        عرض دمپا در نقشه ({fit.legBottomWidth})
+                      </label>
+                      <input
+                        type="number"
+                        min={16}
+                        max={42}
+                        dir="ltr"
+                        value={fit.legBottomWidth}
+                        onChange={(e) => {
+                          const updated = [...(settingsForm.siteTexts?.fitProfiles || [])];
+                          updated[idx] = { ...fit, legBottomWidth: Number(e.target.value || 22) };
+                          updateSiteText('fitProfiles', updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* SECTION C: CRAFT PILLARS & PANTS SIZE GUIDE TABLE EDITOR */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Craft Pillars */}
+            <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#F3EFE6]">ستون‌های معرفی بلک جین (پایین صفحه)</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const list: CraftPillarConfig[] = [
+                      ...(settingsForm.siteTexts?.craftPillars || []),
+                      {
+                        index: `۰${(settingsForm.siteTexts?.craftPillars?.length || 0) + 1}.`,
+                        title: 'مزیت جدید',
+                        body: 'توضیح درباره کیفیت و خدمات بلک جین.',
+                      },
+                    ];
+                    updateSiteText('craftPillars', list);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#23232A] text-xs text-[#C9A96E] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  افزودن ستون
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[11px] text-[#B8B2A6] mb-1">برچسب انگلیسی بخش</label>
+                  <input
+                    dir="ltr"
+                    value={settingsForm.siteTexts?.whyEyebrow || ''}
+                    onChange={(e) => updateSiteText('whyEyebrow', e.target.value)}
+                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[#B8B2A6] mb-1">تیتر اصلی بخش</label>
+                  <input
+                    value={settingsForm.siteTexts?.whyTitle || ''}
+                    onChange={(e) => updateSiteText('whyTitle', e.target.value)}
+                    className="w-full px-3 py-2 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {(settingsForm.siteTexts?.craftPillars || []).map((pillar, idx) => (
+                  <div
+                    key={`${pillar.index}-${idx}`}
+                    className="p-3.5 rounded-lg bg-[#111113] border border-[#F3EFE6]/10 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-1">
+                        <input
+                          value={pillar.index}
+                          onChange={(e) => {
+                            const updated = [...(settingsForm.siteTexts?.craftPillars || [])];
+                            updated[idx] = { ...pillar, index: e.target.value };
+                            updateSiteText('craftPillars', updated);
+                          }}
+                          className="w-14 px-2 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#C9A96E] text-center"
+                        />
+                        <input
+                          value={pillar.title}
+                          onChange={(e) => {
+                            const updated = [...(settingsForm.siteTexts?.craftPillars || [])];
+                            updated[idx] = { ...pillar, title: e.target.value };
+                            updateSiteText('craftPillars', updated);
+                          }}
+                          className="flex-1 px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = (settingsForm.siteTexts?.craftPillars || []).filter(
+                            (_, i) => i !== idx,
+                          );
+                          updateSiteText('craftPillars', updated);
+                        }}
+                        className="text-red-400 hover:text-red-300 text-[11px] cursor-pointer"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={pillar.body}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.craftPillars || [])];
+                        updated[idx] = { ...pillar, body: e.target.value };
+                        updateSiteText('craftPillars', updated);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded bg-[#18181C] border border-[#F3EFE6]/12 text-[#C8C2B6]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Pants Size Guide Table Editor */}
+            <div className="rounded-xl bg-[#18181C] border border-[#F3EFE6]/12 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#F3EFE6]">جدول راهنمای سایز شلوار مردانه</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rows: PantsSizeRow[] = [
+                      ...(settingsForm.siteTexts?.pantsSizeRows || []),
+                      { size: '40', waist: '۱۰۲', hip: '۱۲۰', length: '۱۰۸' },
+                    ];
+                    updateSiteText('pantsSizeRows', rows);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#23232A] text-xs text-[#C9A96E] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  افزودن ردیف سایز
+                </button>
+              </div>
+              <p className="text-xs text-[#B8B2A6]">
+                این جدول در صفحه جزئیات تمام شلوارها هنگام کلیک روی «راهنمای سایز شلوار» به مشتری نمایش داده می‌شود (سانتی‌متر).
+              </p>
+
+              <div className="space-y-2 text-xs">
+                <div className="grid grid-cols-12 gap-2 text-[11px] text-[#8E897E] px-2">
+                  <span className="col-span-3">سایز کمر</span>
+                  <span className="col-span-3">دور کمر (cm)</span>
+                  <span className="col-span-3">دور باسن (cm)</span>
+                  <span className="col-span-2">قد (cm)</span>
+                  <span className="col-span-1" />
+                </div>
+                {(settingsForm.siteTexts?.pantsSizeRows || []).map((row, idx) => (
+                  <div key={`${row.size}-${idx}`} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      value={row.size}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.pantsSizeRows || [])];
+                        updated[idx] = { ...row, size: e.target.value };
+                        updateSiteText('pantsSizeRows', updated);
+                      }}
+                      className="col-span-3 px-2.5 py-1.5 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6] font-numeric"
+                    />
+                    <input
+                      value={row.waist}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.pantsSizeRows || [])];
+                        updated[idx] = { ...row, waist: e.target.value };
+                        updateSiteText('pantsSizeRows', updated);
+                      }}
+                      className="col-span-3 px-2.5 py-1.5 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                    <input
+                      value={row.hip}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.pantsSizeRows || [])];
+                        updated[idx] = { ...row, hip: e.target.value };
+                        updateSiteText('pantsSizeRows', updated);
+                      }}
+                      className="col-span-3 px-2.5 py-1.5 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                    <input
+                      value={row.length}
+                      onChange={(e) => {
+                        const updated = [...(settingsForm.siteTexts?.pantsSizeRows || [])];
+                        updated[idx] = { ...row, length: e.target.value };
+                        updateSiteText('pantsSizeRows', updated);
+                      }}
+                      className="col-span-2 px-2.5 py-1.5 rounded bg-[#111113] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = (settingsForm.siteTexts?.pantsSizeRows || []).filter(
+                          (_, i) => i !== idx,
+                        );
+                        updateSiteText('pantsSizeRows', updated);
+                      }}
+                      aria-label="حذف سایز"
+                      className="col-span-1 text-red-400 hover:text-red-300 flex justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#18181C] border border-[#C9A96E]/35 p-4">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsForm((prev) => ({
+                  ...prev,
+                  siteTexts: buildSafeSiteTexts(DEFAULT_SITE_TEXTS),
+                }));
+                showToast('مقادیر پیش‌فرض استاندارد بلک جین در فرم بارگذاری شد؛ برای ثبت نهایی دکمه ذخیره را بزنید.');
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#23232A] hover:bg-[#2E2E36] text-xs text-[#C8C2B6] cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#C9A96E]" />
+              بازگردانی برش‌ها و جدول سایز به پیش‌فرض
+            </button>
+
+            <button
+              type="button"
+              disabled={savingSettings}
+              onClick={() => void persistHomepageLayout()}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] text-[#111113] text-xs font-semibold cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              {savingSettings
+                ? 'در حال ذخیره...'
+                : 'ذخیره کامل تغییرات صفحه نخست، Fit Lab و جدول سایز'}
+            </button>
           </div>
         </div>
       )}
@@ -2175,6 +2964,174 @@ export default function AdminDashboard({
                   value={settingsForm.siteTexts?.footerCopyrightNote || ''}
                   onChange={(e) => updateSiteText('footerCopyrightNote', e.target.value)}
                   className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* eNAMAD Trust Seal Configuration */}
+          <div className="p-4 rounded-xl bg-[#111113] border border-[#C9A96E]/25 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-xs font-semibold text-[#C9A96E] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" />
+                تنظیمات نماد اعتماد الکترونیکی (اینماد — نمایش در فوتر سایت)
+              </h3>
+              <label className="flex items-center gap-2 text-xs text-[#F3EFE6] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.siteTexts?.enamad?.enabled !== false}
+                  onChange={(e) => updateEnamad({ enabled: e.target.checked })}
+                  className="accent-[#C9A96E]"
+                />
+                نمایش برچسب اینماد در فوتر
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">عنوان برچسب</label>
+                <input
+                  value={settingsForm.siteTexts?.enamad?.title || ''}
+                  onChange={(e) => updateEnamad({ title: e.target.value })}
+                  placeholder="eNAMAD.ir"
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">توضیح زیر ستاره‌ها</label>
+                <input
+                  value={settingsForm.siteTexts?.enamad?.subtitle || ''}
+                  onChange={(e) => updateEnamad({ subtitle: e.target.value })}
+                  placeholder="جهت اطمینان کلیک نمایید"
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">تعداد ستاره اینماد</label>
+                <select
+                  value={settingsForm.siteTexts?.enamad?.stars ?? 1}
+                  onChange={(e) => updateEnamad({ stars: Number(e.target.value) })}
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6]"
+                >
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <option key={s} value={s}>
+                      {toPersianDigits(s)} ستاره
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                  شناسه اینماد (id) — اختیاری
+                </label>
+                <input
+                  dir="ltr"
+                  value={settingsForm.siteTexts?.enamad?.enamadId || ''}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const curCode = settingsForm.siteTexts?.enamad?.enamadCode || '';
+                    updateEnamad({
+                      enamadId: nextId,
+                      ...(nextId.trim() && curCode.trim()
+                        ? {
+                            verifyUrl: `https://trustseal.enamad.ir/?id=${encodeURIComponent(nextId.trim())}&Code=${encodeURIComponent(curCode.trim())}`,
+                            imageUrl: `https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(nextId.trim())}&Code=${encodeURIComponent(curCode.trim())}`,
+                          }
+                        : {}),
+                    });
+                  }}
+                  placeholder="مثلاً: 123456"
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left font-numeric"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                  کد تایید (Code) — اختیاری
+                </label>
+                <input
+                  dir="ltr"
+                  value={settingsForm.siteTexts?.enamad?.enamadCode || ''}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    const curId = settingsForm.siteTexts?.enamad?.enamadId || '';
+                    updateEnamad({
+                      enamadCode: nextCode,
+                      ...(curId.trim() && nextCode.trim()
+                        ? {
+                            verifyUrl: `https://trustseal.enamad.ir/?id=${encodeURIComponent(curId.trim())}&Code=${encodeURIComponent(nextCode.trim())}`,
+                            imageUrl: `https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(curId.trim())}&Code=${encodeURIComponent(nextCode.trim())}`,
+                          }
+                        : {}),
+                    });
+                  }}
+                  placeholder="مثلاً: AbCdEfGhIjKl"
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left font-numeric"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                  لینک صفحه استعلام اینماد
+                </label>
+                <input
+                  dir="ltr"
+                  value={settingsForm.siteTexts?.enamad?.verifyUrl || ''}
+                  onChange={(e) => updateEnamad({ verifyUrl: e.target.value })}
+                  placeholder="https://trustseal.enamad.ir/?id=...&Code=..."
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                  آدرس تصویر لوگو یا آپلود تصویر اختصاصی
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    dir="ltr"
+                    value={settingsForm.siteTexts?.enamad?.imageUrl || ''}
+                    onChange={(e) => updateEnamad({ imageUrl: e.target.value })}
+                    placeholder="https://trustseal.enamad.ir/logo.aspx?id=...&Code=..."
+                    className="flex-1 px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#F3EFE6] text-left"
+                  />
+                  <label className="px-3 py-2 rounded-lg bg-[#23232A] hover:bg-[#2E2E36] text-xs text-[#C9A96E] cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5" />
+                    آپلود لوگو
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await uploadAssetFile(f, 'image');
+                        updateEnamad({ imageUrl: url });
+                        showToast('تصویر لوگو بارگذاری شد؛ دکمه ذخیره را بزنید.');
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8B2A6] mb-1">
+                  استخراج از کد HTML پنل اینماد (جای‌گذاری کنید)
+                </label>
+                <input
+                  dir="ltr"
+                  defaultValue=""
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData('text');
+                    if (pasted) {
+                      e.preventDefault();
+                      applyEnamadSnippet(pasted);
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (e.target.value.includes('enamad.ir')) {
+                      applyEnamadSnippet(e.target.value);
+                      e.target.value = '';
+                    }
+                  }}
+                  placeholder="<a href='https://trustseal.enamad.ir/...'>"
+                  className="w-full px-3 py-2 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-[#C9A96E] text-left"
                 />
               </div>
             </div>

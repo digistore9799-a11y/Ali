@@ -193,7 +193,7 @@ export default function CartDrawer({
                   <ShoppingBag className="w-10 h-10 text-[#C9A96E] mb-3 opacity-80" />
                   <p className="text-sm font-medium text-[#F3EFE6] mb-1">سبد خرید شما خالی است</p>
                   <p className="text-xs text-[#B8B2A6]">
-                    از کاتالوگ محصولات، لباس مورد نظر خود را انتخاب کنید.
+                    از کلکسیون، شلوار مورد نظر خود را انتخاب کنید.
                   </p>
                 </div>
               ) : (
@@ -281,7 +281,7 @@ export default function CartDrawer({
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="مثلاً: سارا محمدی"
+                  placeholder="مثلاً: علیرضا محمدی"
                   className="w-full px-3.5 py-2.5 rounded-lg bg-[#1A1A20] border border-[#F3EFE6]/12 text-sm text-[#F3EFE6] focus:outline-none focus:border-[#C9A96E]"
                 />
               </div>
@@ -346,7 +346,7 @@ export default function CartDrawer({
                     dir="ltr"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
-                    placeholder="مثلاً: SOHA10"
+                    placeholder="مثلاً: BJ10"
                     className="flex-1 px-3 py-2 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6] text-left uppercase"
                   />
                   <button
@@ -483,6 +483,13 @@ export default function CartDrawer({
                     )}
                   </div>
                 )}
+
+                {!storeSettings.paymentMethods.cod.enabled &&
+                  !storeSettings.paymentMethods.bank_transfer.enabled && (
+                    <div className="p-3 rounded-lg bg-[#1A1A20] border border-[#C9A96E]/30 text-[11px] text-[#C8C2B6]">
+                      روش‌های پرداخت در حال تکمیل هستند. می‌توانید از بخش «اطلاعات فروشگاه و سیاست‌ها» در پنل مدیریت، پرداخت در محل یا کارت به کارت را فعال کنید.
+                    </div>
+                  )}
 
                 <p className="text-[11px] text-[#8E897E]">
                   توجه: این فروشگاه هرگز رمز کارت بانکی، CVV2 یا اطلاعات محرمانه بانکی شما را

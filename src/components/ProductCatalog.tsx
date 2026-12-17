@@ -39,6 +39,16 @@ export default function ProductCatalog({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [discountedOnly, setDiscountedOnly] = useState(false);
 
+  const visibleCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          !['tshirts', 'shirts', 'hoodies'].includes(c.slug) ||
+          products.some((p) => p.categorySlug === c.slug),
+      ),
+    [categories, products],
+  );
+
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of categories) map.set(c.slug, c.nameFa);
@@ -115,11 +125,13 @@ export default function ProductCatalog({
   };
 
   return (
-    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 py-14 sm:py-18">
       {/* Section Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-7">
         <div>
-          <p className="text-xs text-[#C9A96E] mb-2">{texts.catalogEyebrow}</p>
+          <p className="font-editorial text-sm tracking-[0.18em] text-[#C9A96E] mb-2">
+            {texts.catalogEyebrow}
+          </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#F3EFE6] text-balance">
             {texts.catalogTitle}
           </h2>
@@ -133,7 +145,7 @@ export default function ProductCatalog({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="جستجوی نام یا توضیحات لباس..."
+              placeholder="جستجوی مدل شلوار، جین، بگ یا پارچه..."
               className="w-full pr-9 pl-3 py-2.5 rounded-lg bg-[#18181C] border border-[#F3EFE6]/12 text-xs text-[#F3EFE6] placeholder:text-[#8E897E] focus:outline-none focus:border-[#C9A96E]"
             />
           </div>
@@ -175,9 +187,9 @@ export default function ProductCatalog({
               : 'text-[#C8C2B6] hover:text-[#F3EFE6]'
           }`}
         >
-          همه پوشاک
+          همه شلوارها
         </button>
-        {categories.map((cat) => (
+        {visibleCategories.map((cat) => (
           <button
             key={cat.slug}
             onClick={() => onSelectCategory(cat.slug)}
@@ -223,7 +235,7 @@ export default function ProductCatalog({
         <button
           type="button"
           onClick={() => setInStockOnly((v) => !v)}
-          className={`px-3.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+          className={`px-3.5 py-2 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
             inStockOnly
               ? 'border-[#C9A96E] bg-[#C9A96E]/15 text-[#C9A96E]'
               : 'border-[#F3EFE6]/12 bg-[#18181C] text-[#C8C2B6] hover:text-[#F3EFE6]'
@@ -235,7 +247,7 @@ export default function ProductCatalog({
         <button
           type="button"
           onClick={() => setDiscountedOnly((v) => !v)}
-          className={`px-3.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+          className={`px-3.5 py-2 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
             discountedOnly
               ? 'border-[#C9A96E] bg-[#C9A96E]/15 text-[#C9A96E]'
               : 'border-[#F3EFE6]/12 bg-[#18181C] text-[#C8C2B6] hover:text-[#F3EFE6]'
@@ -247,7 +259,7 @@ export default function ProductCatalog({
         <button
           type="button"
           onClick={() => onToggleWishlistOnly(!wishlistOnly)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
             wishlistOnly
               ? 'border-[#C9A96E] bg-[#C9A96E]/15 text-[#C9A96E]'
               : 'border-[#F3EFE6]/12 bg-[#18181C] text-[#C8C2B6] hover:text-[#F3EFE6]'
@@ -260,19 +272,30 @@ export default function ProductCatalog({
 
       {/* Product Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="rounded-xl border border-[#F3EFE6]/10 bg-[#18181C] py-16 px-6 text-center">
-          <p className="text-base font-medium text-[#F3EFE6] mb-2">
-            محصولی مطابق فیلترهای شما یافت نشد
+        <div className="rounded-2xl border border-[#F3EFE6]/10 bg-[#18181C] py-16 px-6 text-center space-y-3">
+          <p className="font-editorial text-xs tracking-[0.18em] text-[#C9A96E]">
+            BLACK JEAN COLLECTION
           </p>
-          <p className="text-xs text-[#B8B2A6] mb-5">
-            عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید.
+          <p className="text-base font-semibold text-[#F3EFE6]">
+            {products.length === 0
+              ? 'کلکسیون جدید شلوار و جین به‌زودی در ویترین قرار می‌گیرد'
+              : 'مدلی مطابق فیلترهای شما یافت نشد'}
           </p>
-          <button
-            onClick={clearFilters}
-            className="px-5 py-2.5 rounded-lg bg-[#C9A96E] text-[#111113] text-xs font-semibold cursor-pointer"
-          >
-            نمایش همه محصولات
-          </button>
+          <p className="text-xs text-[#B8B2A6] max-w-md mx-auto leading-relaxed">
+            {products.length === 0
+              ? 'می‌توانید از پنل مدیریت، محصولات کلکسیون را با تصاویر و موجودی واقعی منتشر کنید.'
+              : 'عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید.'}
+          </p>
+          {products.length > 0 && (
+            <div className="pt-2">
+              <button
+                onClick={clearFilters}
+                className="px-5 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] text-[#111113] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                نمایش همه محصولات
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
@@ -282,12 +305,13 @@ export default function ProductCatalog({
             const catName = categoryMap.get(product.categorySlug) || product.categorySlug;
             const isWished = wishlistIds.includes(product.id);
             const secondaryImg =
-              product.images[1] || product.colors.find((c) => c.imageUrl && c.imageUrl !== product.images[0])?.imageUrl;
+              product.images[1] ||
+              product.colors.find((c) => c.imageUrl && c.imageUrl !== product.images[0])?.imageUrl;
 
             return (
               <article
                 key={product.id}
-                className="group rounded-xl bg-[#18181C] border border-[#F3EFE6]/10 overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
+                className="group rounded-2xl bg-[#18181C] border border-[#F3EFE6]/10 overflow-hidden flex flex-col transition-transform duration-200 ease-atelier hover:-translate-y-0.5 hover:border-[#C9A96E]/35"
               >
                 {/* Product Media with Secondary Image Hover Swap & Wishlist Heart */}
                 <div className="relative aspect-[4/3] w-full bg-[#121215] overflow-hidden">
@@ -299,7 +323,7 @@ export default function ProductCatalog({
                           alt={product.nameFa}
                           referrerPolicy="no-referrer"
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-atelier group-hover:scale-[1.03]"
                         />
                         {secondaryImg && (
                           <img
@@ -326,14 +350,14 @@ export default function ProductCatalog({
                       onToggleWishlist(product.id);
                     }}
                     aria-label="افزودن به علاقه‌مندی‌ها"
-                    className="absolute top-3 left-3 p-2 rounded-lg bg-[#141418]/85 border border-[#F3EFE6]/15 text-[#F3EFE6] hover:border-[#C9A96E] cursor-pointer"
+                    className="absolute top-3 left-3 p-2.5 rounded-lg bg-[#141418]/85 backdrop-blur-sm border border-[#F3EFE6]/15 text-[#F3EFE6] hover:border-[#C9A96E] transition-colors cursor-pointer"
                   >
                     <Heart
                       className={`w-4 h-4 ${isWished ? 'fill-[#C9A96E] text-[#C9A96E]' : 'text-[#F3EFE6]'}`}
                     />
                   </button>
 
-                  <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#18181C]/75 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#18181C]/80 to-transparent pointer-events-none" />
                 </div>
 
                 {/* Card Body */}
@@ -374,7 +398,7 @@ export default function ProductCatalog({
                   </div>
 
                   {/* Color Swatches + Price Baseline */}
-                  <div className="space-y-4 pt-2 border-t border-[#F3EFE6]/8">
+                  <div className="space-y-4 pt-3 border-t border-[#F3EFE6]/8">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-1.5">
                         {product.colors.slice(0, 4).map((c) => (
@@ -402,7 +426,7 @@ export default function ProductCatalog({
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         onClick={() => onSelectProduct(product)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#222228] hover:bg-[#2B2B33] text-xs font-medium text-[#F3EFE6] border border-[#F3EFE6]/10 whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#222228] hover:bg-[#2B2B33] text-xs font-medium text-[#F3EFE6] border border-[#F3EFE6]/10 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#C9A96E]" />
                         مشاهده جزئیات
@@ -410,7 +434,7 @@ export default function ProductCatalog({
                       <button
                         onClick={() => onQuickAdd(product)}
                         disabled={product.stockQuantity <= 0}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] disabled:opacity-40 text-xs font-semibold text-[#111113] whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#C9A96E] hover:bg-[#D8BC88] disabled:opacity-40 text-xs font-semibold text-[#111113] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
                         خرید سریع

@@ -12,6 +12,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  SiteTexts,
   StoreSettings,
 } from '../types/store.ts';
 import { isSupabaseConfigured, supabase } from './supabase.ts';
@@ -77,7 +78,7 @@ export async function fetchStoreBundle(): Promise<{
           paymentMethods: s.payment_methods || DEFAULT_STORE_SETTINGS.paymentMethods,
           siteTexts: {
             ...DEFAULT_SITE_TEXTS,
-            ...((s.site_texts as Record<string, string>) || {}),
+            ...((s.site_texts as Partial<SiteTexts>) || {}),
           },
         }
       : DEFAULT_STORE_SETTINGS;

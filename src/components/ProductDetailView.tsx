@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Heart, Link2, Ruler, ShoppingBag, X } from 'lucide-react';
 import type { Category, Product, ProductColor, SiteTexts } from '../types/store.ts';
-import { DEFAULT_SITE_TEXTS } from '../data/defaultSeed.ts';
+import { DEFAULT_PANTS_SIZE_ROWS, DEFAULT_SITE_TEXTS } from '../data/defaultSeed.ts';
 import { calcDiscountPercent, formatToman, toPersianDigits } from '../lib/persian.ts';
 import ProductGallery from './ProductGallery.tsx';
 
@@ -34,7 +34,7 @@ export default function ProductDetailView({
   const [selectedColor, setSelectedColor] = useState<ProductColor>(
     product.colors[0] || { nameFa: 'پیش‌فرض', hex: '#232328' },
   );
-  const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || 'M');
+  const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || '32');
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -42,7 +42,7 @@ export default function ProductDetailView({
 
   useEffect(() => {
     setSelectedColor(product.colors[0] || { nameFa: 'پیش‌فرض', hex: '#232328' });
-    setSelectedSize(product.sizes[0] || 'M');
+    setSelectedSize(product.sizes[0] || '32');
     setQuantity(1);
     setCopiedLink(false);
   }, [product.id]);
@@ -106,7 +106,7 @@ export default function ProductDetailView({
     return [...diffCat, ...sameCat].slice(0, 3);
   }, [allProducts, product.id, product.categorySlug]);
 
-  const isPants = product.categorySlug === 'jeans' || product.categorySlug === 'pants';
+  const isPants = !['tshirts', 'shirts', 'hoodies'].includes(product.categorySlug);
   const categoryName =
     categories.find((c) => c.slug === product.categorySlug)?.nameFa || product.categorySlug;
   const effectivePrice = product.discountPriceToman ?? product.priceToman;
@@ -424,24 +424,28 @@ export default function ProductDetailView({
             </div>
 
             <p className="text-xs text-[#B8B2A6] leading-relaxed">
-              تمامی اندازه‌ها بر حسب سانتی‌متر روی سطح صاف لباس اندازه‌گیری شده‌اند (خطای احتمالی ±۱ سانتی‌متر).
+              تمامی اندازه‌های زیر بر حسب سانتی‌متر و استاندارد سایزبندی شلوار مردانه هستند (خطای احتمالی ±۱ سانتی‌متر).
             </p>
 
             {isPants ? (
               <table className="w-full text-center text-xs border border-[#F3EFE6]/10 rounded-lg overflow-hidden">
                 <thead className="bg-[#121215] text-[#C9A96E]">
                   <tr>
-                    <th className="py-2.5 px-3">سایز</th>
-                    <th className="py-2.5 px-3">دور کمر</th>
-                    <th className="py-2.5 px-3">دور باسن</th>
-                    <th className="py-2.5 px-3">قد شلوار</th>
+                    <th className="py-2.5 px-3">سایز کمر</th>
+                    <th className="py-2.5 px-3">دور کمر (cm)</th>
+                    <th className="py-2.5 px-3">دور باسن (cm)</th>
+                    <th className="py-2.5 px-3">قد شلوار (cm)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F3EFE6]/8 text-[#F3EFE6] tabular-nums">
-                  <tr><td className="py-2.5 font-numeric">30</td><td>۷۸</td><td>۹۸</td><td>۱۰۲</td></tr>
-                  <tr><td className="py-2.5 font-numeric">32</td><td>۸۳</td><td>۱۰۳</td><td>۱۰۴</td></tr>
-                  <tr><td className="py-2.5 font-numeric">34</td><td>۸۸</td><td>۱۰۸</td><td>۱۰۵</td></tr>
-                  <tr><td className="py-2.5 font-numeric">36</td><td>۹۳</td><td>۱۱۳</td><td>۱۰۶</td></tr>
+                  {(texts.pantsSizeRows?.length ? texts.pantsSizeRows : DEFAULT_PANTS_SIZE_ROWS).map((row) => (
+                    <tr key={row.size}>
+                      <td className="py-2.5 font-numeric">{row.size}</td>
+                      <td>{row.waist}</td>
+                      <td>{row.hip}</td>
+                      <td>{row.length}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             ) : (

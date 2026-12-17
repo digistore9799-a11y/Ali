@@ -339,7 +339,7 @@ export default function OrderTrackingView({
               dir="ltr"
               value={orderCode}
               onChange={(e) => setOrderCode(e.target.value)}
-              placeholder="SOHA-XXXXXX"
+              placeholder="BJ-XXXXXX"
               className="w-full px-3.5 py-2.5 rounded-lg bg-[#111113] border border-[#F3EFE6]/12 text-sm text-[#F3EFE6] text-left focus:outline-none focus:border-[#C9A96E]"
             />
           </div>

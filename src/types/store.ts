@@ -1,9 +1,9 @@
 export type CategorySlug =
-  | 'tshirts'
   | 'jeans'
+  | 'mom-fit'
+  | 'baggy'
   | 'pants'
-  | 'shirts'
-  | 'hoodies'
+  | 'cargo'
   | 'other'
   | string;
 
@@ -88,15 +88,69 @@ export interface PaymentMethodConfig {
   bankDetails?: string;
 }
 
+export interface SilhouetteCardConfig {
+  id: string;
+  title: string;
+  enSubtitle: string;
+  specLine: string;
+  image: string;
+  targetSlug: string;
+}
+
+export interface FitProfileConfig {
+  id: string;
+  label: string;
+  code: string;
+  rise: string;
+  thigh: string;
+  hem: string;
+  weight: string;
+  feel: string;
+  pairing: string;
+  targetSlug: string;
+  legTopWidth: number;
+  legBottomWidth: number;
+}
+
+export interface CraftPillarConfig {
+  index: string;
+  title: string;
+  body: string;
+}
+
+export interface PantsSizeRow {
+  size: string;
+  waist: string;
+  hip: string;
+  length: string;
+}
+
+export interface EnamadConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  stars?: number;
+  enamadId?: string;
+  enamadCode?: string;
+  verifyUrl: string;
+  imageUrl: string;
+}
+
 export interface SiteTexts {
   headerSupportCta?: string;
   heroSecondaryCta: string;
+  heroEditionEyebrow?: string;
+  heroEditionLine?: string;
   feature1Title: string;
   feature1Desc: string;
   feature2Title: string;
   feature2Desc: string;
   feature3Title: string;
   feature3Desc: string;
+  silhouettesEyebrow?: string;
+  silhouettesTitle?: string;
+  silhouettesSubtitle?: string;
+  silhouetteCards?: SilhouetteCardConfig[];
   lookbookEyebrow: string;
   lookbookTitle: string;
   lookbookCta: string;
@@ -104,6 +158,14 @@ export interface SiteTexts {
   lookbookHighlightCta: string;
   catalogEyebrow: string;
   catalogTitle: string;
+  fitLabEyebrow?: string;
+  fitLabTitle?: string;
+  fitProfiles?: FitProfileConfig[];
+  whyEyebrow?: string;
+  whyTitle?: string;
+  craftPillars?: CraftPillarConfig[];
+  pantsSizeRows?: PantsSizeRow[];
+  enamad?: EnamadConfig;
   productPaymentBadge: string;
   productSizeGuideLabel: string;
   productAddToCartLabel: string;

@@ -430,7 +430,7 @@ async function startServer() {
     }
 
     const now = new Date().toISOString();
-    const orderCode = `SOHA-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const orderCode = `BJ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const newOrder: Order = {
       id: crypto.randomUUID(),
       orderCode,
@@ -545,7 +545,7 @@ async function startServer() {
         res.status(401).json({ error: 'رمز عبور مدیر نادرست است.' });
         return;
       }
-      const adminEmail = email || 'admin@soha-atelier.local';
+      const adminEmail = email || 'admin@blackjean.local';
       res.json({ token: signToken(adminEmail), email: adminEmail });
       return;
     }
@@ -982,7 +982,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SOHA Atelier server running at http://0.0.0.0:${PORT}`);
+    console.log(`Black Jean server running at http://0.0.0.0:${PORT}`);
   });
 }
 
