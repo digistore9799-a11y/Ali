@@ -61,6 +61,9 @@ export async function fetchStoreBundle(): Promise<{
       ...DEFAULT_SITE_TEXTS,
       ...((s?.site_texts as Partial<SiteTexts>) || {}),
     };
+    if (/soha|سُها|سها/i.test(rawSiteTexts.lookbookEyebrow || '')) {
+      rawSiteTexts.lookbookEyebrow = DEFAULT_SITE_TEXTS.lookbookEyebrow;
+    }
     const storeSettings: StoreSettings = s
       ? {
           storeName: s.store_name,

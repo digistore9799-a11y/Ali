@@ -1820,7 +1820,7 @@ export default function AdminDashboard({
                 </div>
                 <div>
                   <label className="block text-[11px] text-[#B8B2A6] mb-1">
-                    متن دکمه دوم بنر (آزمایشگاه فیت)
+                    متن دکمه دوم بنر (درباره ما / آزمایشگاه فیت)
                   </label>
                   <input
                     value={settingsForm.siteTexts?.heroSecondaryCta || ''}

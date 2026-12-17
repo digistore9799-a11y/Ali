@@ -1,7 +1,7 @@
 import { Clock, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
 import type { StoreSettings } from '../types/store.ts';
 import { DEFAULT_ENAMAD_CONFIG, DEFAULT_SITE_TEXTS } from '../data/defaultSeed.ts';
-import { sanitizeUrl } from '../lib/persian.ts';
+import { normalizeWhatsAppUrl, sanitizeUrl } from '../lib/persian.ts';
 import type { AppView } from './Header.tsx';
 
 interface FooterProps {
@@ -166,7 +166,7 @@ export default function Footer({ storeSettings, onNavigate }: FooterProps) {
                     <span aria-hidden="true">·</span>
                   )}
                   <a
-                    href={sanitizeUrl(storeSettings.whatsapp)}
+                    href={normalizeWhatsAppUrl(storeSettings.whatsapp)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[#C9A96E] hover:text-[#D8BC88] underline-offset-4 hover:underline"

@@ -284,9 +284,14 @@ export default function App() {
                       </button>
                       <button
                         onClick={() => {
-                          const el = document.getElementById('fit-lab');
-                          if (el) el.scrollIntoView({ behavior: 'smooth' });
-                          else navigate('about');
+                          const label = (siteTexts.heroSecondaryCta || '').trim();
+                          if (!label || label.includes('درباره')) {
+                            navigate('about');
+                          } else {
+                            const el = document.getElementById('fit-lab');
+                            if (el) el.scrollIntoView({ behavior: 'smooth' });
+                            else navigate('about');
+                          }
                         }}
                         className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-[#1A1A20] hover:bg-[#24242C] text-[#F3EFE6] border border-[#F3EFE6]/14 font-medium text-sm transition-colors duration-150 whitespace-nowrap cursor-pointer"
                       >

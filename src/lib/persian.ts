@@ -71,3 +71,21 @@ export function resolveAssetUrl(url: string | undefined): string {
   return trimmed;
 }
 
+export function normalizeWhatsAppUrl(value: string | undefined): string {
+  if (!value) return '#';
+  const trimmed = value.trim();
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed;
+  }
+  const digits = trimmed.replace(/[^\d]/g, '');
+  if (!digits) return '#';
+  if (digits.startsWith('09') && digits.length === 11) {
+    return `https://wa.me/98${digits.slice(1)}`;
+  }
+  if (digits.startsWith('00')) {
+    return `https://wa.me/${digits.slice(2)}`;
+  }
+  return `https://wa.me/${digits}`;
+}
+
+
