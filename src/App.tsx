@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MapPin, Phone, Scissors, ShieldCheck, Truck } from 'lucide-react';
 import type {
   CartItem,
@@ -34,6 +34,8 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(DEFAULT_DEMO_PRODUCTS);
   const [loading, setLoading] = useState(true);
+  const [storeLoadError, setStoreLoadError] = useState<string | null>(null);
+  const hasLoadedStore = useRef(false);
 
   const [activeView, setActiveView] = useState<AppView>('home');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -73,6 +75,7 @@ export default function App() {
   });
 
   const refreshStore = useCallback(async () => {
+    setStoreLoadError(null);
     try {
       const bundle = await fetchStoreBundle();
       const cleanedName =
@@ -103,17 +106,19 @@ export default function App() {
         storeName: cleanedName,
         storeTagline: cleanedTagline,
         aboutText: cleanedAbout,
-        heroBanners: cleanedBanners.length
-          ? cleanedBanners
-          : DEFAULT_STORE_SETTINGS.heroBanners,
+        heroBanners: cleanedBanners,
       });
       setCategories(bundle.categories);
       setProducts(bundle.products);
       setSelectedProduct((prev) =>
         prev ? bundle.products.find((p) => p.id === prev.id) || prev : null,
       );
-    } catch {
-      // Keep default seed if network temporarily fails
+      hasLoadedStore.current = true;
+    } catch (error) {
+      // Never present demo/seed content as if it were the live store.
+      if (!hasLoadedStore.current) {
+        setStoreLoadError(error instanceof Error ? error.message : 'ارتباط با پایگاه داده برقرار نشد.');
+      }
     } finally {
       setLoading(false);
     }
@@ -236,6 +241,25 @@ export default function App() {
       >
         <div className="h-10 w-10 rounded-full border-2 border-[#C9A96E]/25 border-t-[#C9A96E] animate-spin" />
         <p className="text-sm text-[#C8C2B6]">در حال آماده‌سازی فروشگاه بلک جین...</p>
+      </div>
+    );
+  }
+
+  if (storeLoadError) {
+    return (
+      <div dir="rtl" className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[#111113] px-5 text-center text-[#F3EFE6]">
+        <p className="text-base font-semibold">بارگذاری اطلاعات فروشگاه ناموفق بود</p>
+        <p className="max-w-xl text-sm leading-7 text-[#C8C2B6]">{storeLoadError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            void refreshStore();
+          }}
+          className="rounded-lg bg-[#C9A96E] px-5 py-3 text-sm font-semibold text-[#111113]"
+        >
+          تلاش دوباره
+        </button>
       </div>
     );
   }
