@@ -429,7 +429,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES
   ('product-images', 'product-images', TRUE, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']),
   ('product-models', 'product-models', TRUE, 52428800, ARRAY['model/gltf-binary', 'model/gltf+json', 'application/octet-stream']),
-  ('payment-receipts', 'payment-receipts', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+  ('payment-receipts', 'payment-receipts', FALSE, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -451,10 +451,8 @@ CREATE POLICY "admins delete product assets"
 ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id IN ('product-images', 'product-models') AND private.is_admin());
 
-DROP POLICY IF EXISTS "public can upload payment receipts" ON storage.objects;
-CREATE POLICY "public can upload payment receipts"
-ON storage.objects FOR INSERT TO anon, authenticated
-WITH CHECK (bucket_id = 'payment-receipts' AND (storage.foldername(name))[1] = 'receipts');
+-- Receipt uploads are handled by the upload-receipt Edge Function.
+-- Direct INSERT access for anon/authenticated is intentionally not granted.
 
 DROP POLICY IF EXISTS "admins can read payment receipts" ON storage.objects;
 CREATE POLICY "admins can read payment receipts"
@@ -465,3 +463,48 @@ DROP POLICY IF EXISTS "admins can delete payment receipts" ON storage.objects;
 CREATE POLICY "admins can delete payment receipts"
 ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id = 'payment-receipts' AND private.is_admin());
+
+-- Rate-limited public receipt uploads are mediated by the upload-receipt Edge Function.
+CREATE TABLE IF NOT EXISTS private.receipt_upload_rate_limits (
+  client_ip INET NOT NULL,
+  window_start TIMESTAMPTZ NOT NULL,
+  request_count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (client_ip, window_start)
+);
+REVOKE ALL ON TABLE private.receipt_upload_rate_limits
+  FROM PUBLIC, anon, authenticated, authenticator, service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_receipt_upload_limit(p_client_ip TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_ip INET;
+  v_window TIMESTAMPTZ := date_trunc('hour', statement_timestamp());
+  v_count INTEGER;
+BEGIN
+  IF coalesce(btrim(p_client_ip), '') = '' THEN
+    RAISE EXCEPTION 'Client address is required';
+  END IF;
+  BEGIN
+    v_ip := btrim(p_client_ip)::inet;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'Invalid client address';
+  END;
+  INSERT INTO private.receipt_upload_rate_limits(client_ip, window_start, request_count)
+  VALUES (v_ip, v_window, 1)
+  ON CONFLICT (client_ip, window_start)
+  DO UPDATE SET request_count = private.receipt_upload_rate_limits.request_count + 1
+  RETURNING request_count INTO v_count;
+  DELETE FROM private.receipt_upload_rate_limits
+  WHERE window_start < statement_timestamp() - interval '2 days';
+  IF v_count > 10 THEN
+    RAISE EXCEPTION 'Too many receipt uploads. Try again later.';
+  END IF;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.consume_receipt_upload_limit(TEXT)
+  FROM PUBLIC, anon, authenticated, authenticator;
+GRANT EXECUTE ON FUNCTION public.consume_receipt_upload_limit(TEXT) TO service_role;
