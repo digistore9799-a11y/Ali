@@ -6,7 +6,10 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(({ command }) => {
   return {
-    base: process.env.VITE_BASE_PATH || (command === 'build' ? './' : '/'),
+    // This repository is published at https://digistore9799-a11y.github.io/Ali/.
+    // Keep an absolute project base so every built JS/CSS and public asset URL
+    // resolves correctly from GitHub Pages and from deep links such as /Ali/adminator/.
+    base: '/Ali/',
     plugins: [
       react(),
       tailwindcss(),
