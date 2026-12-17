@@ -463,3 +463,48 @@ DROP POLICY IF EXISTS "admins can delete payment receipts" ON storage.objects;
 CREATE POLICY "admins can delete payment receipts"
 ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id = 'payment-receipts' AND private.is_admin());
+
+-- Rate-limited public receipt uploads are mediated by the upload-receipt Edge Function.
+CREATE TABLE IF NOT EXISTS private.receipt_upload_rate_limits (
+  client_ip INET NOT NULL,
+  window_start TIMESTAMPTZ NOT NULL,
+  request_count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (client_ip, window_start)
+);
+REVOKE ALL ON TABLE private.receipt_upload_rate_limits
+  FROM PUBLIC, anon, authenticated, authenticator, service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_receipt_upload_limit(p_client_ip TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_ip INET;
+  v_window TIMESTAMPTZ := date_trunc('hour', statement_timestamp());
+  v_count INTEGER;
+BEGIN
+  IF coalesce(btrim(p_client_ip), '') = '' THEN
+    RAISE EXCEPTION 'Client address is required';
+  END IF;
+  BEGIN
+    v_ip := btrim(p_client_ip)::inet;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'Invalid client address';
+  END;
+  INSERT INTO private.receipt_upload_rate_limits(client_ip, window_start, request_count)
+  VALUES (v_ip, v_window, 1)
+  ON CONFLICT (client_ip, window_start)
+  DO UPDATE SET request_count = private.receipt_upload_rate_limits.request_count + 1
+  RETURNING request_count INTO v_count;
+  DELETE FROM private.receipt_upload_rate_limits
+  WHERE window_start < statement_timestamp() - interval '2 days';
+  IF v_count > 10 THEN
+    RAISE EXCEPTION 'Too many receipt uploads. Try again later.';
+  END IF;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.consume_receipt_upload_limit(TEXT)
+  FROM PUBLIC, anon, authenticated, authenticator;
+GRANT EXECUTE ON FUNCTION public.consume_receipt_upload_limit(TEXT) TO service_role;
