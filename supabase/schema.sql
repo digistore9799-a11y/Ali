@@ -429,7 +429,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES
   ('product-images', 'product-images', TRUE, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']),
   ('product-models', 'product-models', TRUE, 52428800, ARRAY['model/gltf-binary', 'model/gltf+json', 'application/octet-stream']),
-  ('payment-receipts', 'payment-receipts', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+  ('payment-receipts', 'payment-receipts', FALSE, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -451,10 +451,8 @@ CREATE POLICY "admins delete product assets"
 ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id IN ('product-images', 'product-models') AND private.is_admin());
 
-DROP POLICY IF EXISTS "public can upload payment receipts" ON storage.objects;
-CREATE POLICY "public can upload payment receipts"
-ON storage.objects FOR INSERT TO anon, authenticated
-WITH CHECK (bucket_id = 'payment-receipts' AND (storage.foldername(name))[1] = 'receipts');
+-- Receipt uploads are handled by the upload-receipt Edge Function.
+-- Direct INSERT access for anon/authenticated is intentionally not granted.
 
 DROP POLICY IF EXISTS "admins can read payment receipts" ON storage.objects;
 CREATE POLICY "admins can read payment receipts"
