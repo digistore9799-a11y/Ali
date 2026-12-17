@@ -228,23 +228,21 @@ export async function uploadReceiptImage(file: File): Promise<string> {
   if (!allowedTypes.has(contentType)) {
     throw new Error('فرمت فیش پرداخت باید JPG، PNG یا WebP باشد.');
   }
-  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
-    throw new Error('حجم تصویر فیش باید کمتر از ۵ مگابایت باشد.');
+  if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
+    throw new Error('حجم تصویر فیش باید کمتر از ۲ مگابایت باشد.');
   }
 
   if (supabase) {
-    const extByType: Record<string, string> = {
-      'image/jpeg': 'jpg',
-      'image/png': 'png',
-      'image/webp': 'webp',
-    };
-    const filePath = `receipts/${crypto.randomUUID()}.${extByType[contentType]}`;
-    const { error } = await supabase.storage.from('payment-receipts').upload(filePath, file, {
-      upsert: false,
-      contentType,
+    const form = new FormData();
+    form.append('file', file);
+    const { data, error } = await supabase.functions.invoke('upload-receipt', {
+      body: form,
     });
-    if (error) throw new Error(error.message);
-    return filePath;
+    if (error) throw new Error('خطا در آپلود فیش پرداخت. لطفاً کمی بعد دوباره تلاش کنید.');
+    if (!data?.path || typeof data.path !== 'string' || !data.path.startsWith('receipts/')) {
+      throw new Error('پاسخ نامعتبر از سرویس آپلود دریافت شد.');
+    }
+    return data.path;
   }
 
   const form = new FormData();
