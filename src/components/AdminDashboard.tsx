@@ -111,6 +111,7 @@ export default function AdminDashboard({
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [refreshingOrders, setRefreshingOrders] = useState(false);
+  const [adminDataError, setAdminDataError] = useState<string | null>(null);
   const [statusDrafts, setStatusDrafts] = useState<Record<string, OrderStatus>>({});
   const [postalDrafts, setPostalDrafts] = useState<Record<string, string>>({});
   const [savingOrderId, setSavingOrderId] = useState<string | null>(null);
@@ -277,19 +278,22 @@ export default function AdminDashboard({
 
   const loadAdminData = async () => {
     setRefreshingOrders(true);
+    setAdminDataError(null);
     try {
-      const [ords, custs, cpns] = await Promise.all([
-        fetchAdminOrders(),
-        fetchAdminCustomers(),
-        fetchAdminCoupons().catch(() => [] as Coupon[]),
-      ]);
+      // Fetch orders once; customer summaries are derived from this same result.
+      const ords = await fetchAdminOrders();
+      const custs = await fetchAdminCustomers(ords);
       setOrders(ords);
       setCustomers(custs);
-      setCoupons(cpns);
       setStatusDrafts({});
       setPostalDrafts({});
-    } catch {
-      // Handled per view
+      try {
+        setCoupons(await fetchAdminCoupons());
+      } catch (error) {
+        setAdminDataError(error instanceof Error ? error.message : 'دریافت کدهای تخفیف ناموفق بود.');
+      }
+    } catch (error) {
+      setAdminDataError(error instanceof Error ? error.message : 'دریافت اطلاعات پنل ناموفق بود.');
     } finally {
       setRefreshingOrders(false);
     }
@@ -602,6 +606,15 @@ export default function AdminDashboard({
       {toast && (
         <div className="p-3.5 rounded-lg bg-[#C9A96E]/15 border border-[#C9A96E]/40 text-xs text-[#F3EFE6]">
           {toast}
+        </div>
+      )}
+
+      {adminDataError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/35 bg-red-950/35 p-3.5 text-xs text-red-200">
+          <span>{adminDataError}</span>
+          <button type="button" onClick={() => void loadAdminData()} disabled={refreshingOrders} className="rounded-md border border-red-300/30 px-3 py-1.5 hover:bg-red-900/40 disabled:opacity-50">
+            تلاش دوباره
+          </button>
         </div>
       )}
 

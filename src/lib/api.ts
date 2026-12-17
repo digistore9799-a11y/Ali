@@ -56,6 +56,11 @@ export async function fetchStoreBundle(): Promise<{
       supabase.from('products').select('*').order('created_at', { ascending: false }),
     ]);
 
+    const queryError = settingsRes.error || catRes.error || prodRes.error;
+    if (queryError) {
+      throw new Error(`خطا در دریافت اطلاعات فروشگاه از پایگاه داده: ${queryError.message}`);
+    }
+
     const s = settingsRes.data;
     const rawSiteTexts = {
       ...DEFAULT_SITE_TEXTS,
@@ -104,20 +109,15 @@ export async function fetchStoreBundle(): Promise<{
           })),
         };
 
-    const categories: Category[] =
-      catRes.data && catRes.data.length
-        ? catRes.data.map((c) => ({
-            slug: c.slug,
-            nameFa: c.name_fa,
-            descriptionFa: c.description_fa,
-            sortOrder: c.sort_order,
-          }))
-        : DEFAULT_CATEGORIES;
+    // A successfully empty live database is a valid state; never replace it with demo records.
+    const categories: Category[] = (catRes.data || []).map((c) => ({
+      slug: c.slug,
+      nameFa: c.name_fa,
+      descriptionFa: c.description_fa,
+      sortOrder: c.sort_order,
+    }));
 
-    const products: Product[] =
-      prodRes.data && prodRes.data.length
-        ? prodRes.data.map(mapSupabaseProduct)
-        : DEFAULT_DEMO_PRODUCTS;
+    const products: Product[] = (prodRes.data || []).map(mapSupabaseProduct);
 
     return { storeSettings, categories, products };
   }
@@ -698,7 +698,7 @@ export async function fetchAdminCoupons(): Promise<Coupon[]> {
       .from('coupons')
       .select('*')
       .order('created_at', { ascending: false });
-    if (error) return [];
+    if (error) throw new Error(error.message);
     return (data || []).map((c) => ({
       id: String(c.id),
       code: String(c.code),
@@ -770,9 +770,9 @@ export async function deleteAdminCoupon(id: string): Promise<Coupon[]> {
   return json.coupons as Coupon[];
 }
 
-export async function fetchAdminCustomers(): Promise<CustomerSummary[]> {
+export async function fetchAdminCustomers(existingOrders?: Order[]): Promise<CustomerSummary[]> {
   if (supabase) {
-    const orders = await fetchAdminOrders();
+    const orders = existingOrders ?? (await fetchAdminOrders());
     const map = new Map<string, CustomerSummary>();
     for (const o of orders) {
       const existing = map.get(o.customerPhone);
