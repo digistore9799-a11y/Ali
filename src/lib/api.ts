@@ -15,6 +15,7 @@ import type {
   SiteTexts,
   StoreSettings,
 } from '../types/store.ts';
+import { resolveAssetUrl } from './persian.ts';
 import { isSupabaseConfigured, supabase } from './supabase.ts';
 
 // Keep non-Supabase admin Bearer token in memory only (never localStorage)
@@ -56,11 +57,15 @@ export async function fetchStoreBundle(): Promise<{
     ]);
 
     const s = settingsRes.data;
+    const rawSiteTexts = {
+      ...DEFAULT_SITE_TEXTS,
+      ...((s?.site_texts as Partial<SiteTexts>) || {}),
+    };
     const storeSettings: StoreSettings = s
       ? {
           storeName: s.store_name,
           storeTagline: s.store_tagline,
-          logoUrl: s.logo_url || '',
+          logoUrl: resolveAssetUrl(s.logo_url || ''),
           phone: s.phone,
           whatsapp: s.whatsapp,
           address: s.address,
@@ -72,16 +77,29 @@ export async function fetchStoreBundle(): Promise<{
           shippingPolicy: s.shipping_policy,
           returnPolicy: s.return_policy,
           supportInfo: s.support_info,
-          heroBanners: Array.isArray(s.hero_banners)
+          heroBanners: ((Array.isArray(s.hero_banners)
             ? s.hero_banners
-            : DEFAULT_STORE_SETTINGS.heroBanners,
+            : DEFAULT_STORE_SETTINGS.heroBanners) as StoreSettings['heroBanners']
+          ).map((b) => ({
+            ...b,
+            imageUrl: resolveAssetUrl(b.imageUrl),
+          })),
           paymentMethods: s.payment_methods || DEFAULT_STORE_SETTINGS.paymentMethods,
           siteTexts: {
-            ...DEFAULT_SITE_TEXTS,
-            ...((s.site_texts as Partial<SiteTexts>) || {}),
+            ...rawSiteTexts,
+            silhouetteCards: (rawSiteTexts.silhouetteCards || []).map((c) => ({
+              ...c,
+              image: resolveAssetUrl(c.image),
+            })),
           },
         }
-      : DEFAULT_STORE_SETTINGS;
+      : {
+          ...DEFAULT_STORE_SETTINGS,
+          heroBanners: DEFAULT_STORE_SETTINGS.heroBanners.map((b) => ({
+            ...b,
+            imageUrl: resolveAssetUrl(b.imageUrl),
+          })),
+        };
 
     const categories: Category[] =
       catRes.data && catRes.data.length
@@ -103,10 +121,34 @@ export async function fetchStoreBundle(): Promise<{
 
   const res = await fetch('/api/store');
   if (!res.ok) throw new Error('خطا در دریافت اطلاعات فروشگاه');
-  return (await res.json()) as {
+  const expressBundle = (await res.json()) as {
     storeSettings: StoreSettings;
     categories: Category[];
     products: Product[];
+  };
+  return {
+    ...expressBundle,
+    storeSettings: {
+      ...expressBundle.storeSettings,
+      logoUrl: resolveAssetUrl(expressBundle.storeSettings.logoUrl),
+      heroBanners: (expressBundle.storeSettings.heroBanners || []).map((b) => ({
+        ...b,
+        imageUrl: resolveAssetUrl(b.imageUrl),
+      })),
+      siteTexts: expressBundle.storeSettings.siteTexts
+        ? {
+            ...expressBundle.storeSettings.siteTexts,
+            silhouetteCards: (expressBundle.storeSettings.siteTexts.silhouetteCards || []).map(
+              (c) => ({ ...c, image: resolveAssetUrl(c.image) }),
+            ),
+          }
+        : undefined,
+    },
+    products: expressBundle.products.map((p) => ({
+      ...p,
+      images: (p.images || []).map((img) => resolveAssetUrl(img)),
+      modelGlbUrl: resolveAssetUrl(p.modelGlbUrl),
+    })),
   };
 }
 
@@ -128,8 +170,8 @@ function mapSupabaseProduct(row: Record<string, unknown>): Product {
     colors: Array.isArray(row.colors) ? row.colors : [],
     sizes: Array.isArray(row.sizes) ? row.sizes : [],
     stockQuantity: Number(row.stock_quantity || 0),
-    images: Array.isArray(row.images) ? row.images : [],
-    modelGlbUrl: String(row.model_glb_url || ''),
+    images: Array.isArray(row.images) ? row.images.map((img) => resolveAssetUrl(String(img))) : [],
+    modelGlbUrl: resolveAssetUrl(String(row.model_glb_url || '')),
     triposrStatus: (row.triposr_status as Product['triposrStatus']) || 'none',
     triposrViews: (row.triposr_views as Product['triposrViews']) || {},
     isDemo: Boolean(row.is_demo),

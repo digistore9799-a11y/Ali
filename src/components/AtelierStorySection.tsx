@@ -7,7 +7,7 @@ import {
   DEFAULT_SILHOUETTE_CARDS,
   DEFAULT_SITE_TEXTS,
 } from '../data/defaultSeed.ts';
-import { toPersianDigits } from '../lib/persian.ts';
+import { resolveAssetUrl, toPersianDigits } from '../lib/persian.ts';
 import type { AppView } from './Header.tsx';
 
 interface CategoryGalleryStripProps {
@@ -73,7 +73,7 @@ export function CategoryGalleryStrip({
               >
                 {item.image ? (
                   <img
-                    src={item.image}
+                    src={resolveAssetUrl(item.image)}
                     alt={item.title}
                     referrerPolicy="no-referrer"
                     loading="lazy"

@@ -15,6 +15,7 @@ import {
   DEFAULT_STORE_SETTINGS,
 } from './data/defaultSeed.ts';
 import { fetchStoreBundle } from './lib/api.ts';
+import { resolveAssetUrl } from './lib/persian.ts';
 import Header, { type AppView } from './components/Header.tsx';
 import Footer from './components/Footer.tsx';
 import LookbookSection from './components/LookbookSection.tsx';
@@ -222,7 +223,7 @@ export default function App() {
   const activeBanner =
     storeSettings.heroBanners.find((b) => b.active) || storeSettings.heroBanners[0];
   const siteTexts = { ...DEFAULT_SITE_TEXTS, ...(storeSettings.siteTexts || {}) };
-  const heroImageUrl = activeBanner?.imageUrl || DEFAULT_HERO_IMAGE;
+  const heroImageUrl = resolveAssetUrl(activeBanner?.imageUrl || DEFAULT_HERO_IMAGE);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#111113] text-[#F3EFE6]">

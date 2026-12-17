@@ -53,9 +53,21 @@ export function sanitizeUrl(url: string | undefined): string {
   if (
     trimmed.startsWith('https://') ||
     trimmed.startsWith('http://') ||
-    trimmed.startsWith('/')
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('./')
   ) {
     return trimmed;
   }
   return '#';
 }
+
+export function resolveAssetUrl(url: string | undefined): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/src/assets/')) {
+    const base = import.meta.env.BASE_URL || '/';
+    return base === './' ? `.${trimmed}` : `${base.replace(/\/$/, '')}${trimmed}`;
+  }
+  return trimmed;
+}
+
