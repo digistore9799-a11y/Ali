@@ -73,3 +73,97 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Compact, touch-friendly layout for Android phones */
+@media (max-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+
+  body {
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  #root,
+  #root > div {
+    min-width: 0;
+    width: 100%;
+  }
+
+  header > div:first-child {
+    height: 3.5rem !important;
+    gap: 0.5rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+
+  header > div:first-child > button:first-child {
+    min-width: 0;
+    max-width: 42%;
+    overflow: hidden;
+    font-size: 0.9rem !important;
+    gap: 0.35rem !important;
+  }
+
+  header > div:first-child > button:first-child span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  header > div:first-child > div {
+    gap: 0.35rem !important;
+  }
+
+  header > div:first-child > div > button {
+    padding: 0.5rem 0.6rem !important;
+    min-height: 2.4rem;
+  }
+
+  .atelier-glow > div:first-child {
+    padding-top: 1.5rem !important;
+    padding-bottom: 1.5rem !important;
+    gap: 1.25rem !important;
+  }
+
+  .atelier-glow .rounded-2xl.overflow-hidden {
+    height: 16rem !important;
+    min-height: 16rem !important;
+  }
+
+  main section.max-w-\[1360px\] {
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+
+  footer > div:first-child {
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+    gap: 1.5rem !important;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  header > div:first-child > button:first-child {
+    max-width: 36%;
+    font-size: 0.82rem !important;
+  }
+
+  header > div:first-child > div > button {
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+  }
+}
